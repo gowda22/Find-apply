@@ -117,6 +117,8 @@ def check_readiness():
         warnings.append('Application stages are restricted to direct ATS platforms configured in the orchestrator.')
     if config.AUTOMATION.get('international_remote_only_if_work_from_india_allowed'):
         warnings.append('International remote jobs are accepted only when the listing confirms work from India.')
+    if not config.AUTOMATION.get('application_start_enabled', False):
+        warnings.append('Application execution is paused until the user confirms portal sign-in and enables it in the private config.')
     return blockers, warnings
 
 
@@ -153,10 +155,13 @@ def run_health_check(fix=True):
     orchestrators = _running_processes('orchestrator_to_3000.py')
     active_runners = _active_runners()
     action = 'none'
-    auto_restart = bool(config.AUTOMATION.get('auto_restart_orchestrator', True))
+    auto_restart = bool(config.AUTOMATION.get('auto_restart_orchestrator', False))
+    application_enabled = bool(config.AUTOMATION.get('application_start_enabled', False))
     if not blockers and not orchestrators:
         if active_runners:
             warnings.append('Orchestrator is down but runner process(es) are active; no restart was attempted to avoid duplicate applications.')
+        elif not application_enabled:
+            warnings.append('Application execution remains paused until portal sign-in is complete and enabled by the user.')
         elif fix and auto_restart:
             pid = start_orchestrator()
             action = f'restarted orchestrator (PID {pid})'

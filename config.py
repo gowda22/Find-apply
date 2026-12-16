@@ -108,6 +108,8 @@ DEFAULT_CONFIG = {
         "max_posting_age_days": 30,
         "exclude_big_companies": False,
         "official_company_career_portals_only": False,
+        "application_start_enabled": False,
+        "auto_restart_orchestrator": False,
         "target_roles": [],
         "failed_ttl_hours": 72,      # failed jobs are retried after this
         "extra_applied_logs": [],    # TSV logs from manual applying (date,status,company,role,portal,track,url,...)

@@ -47,6 +47,7 @@ python orchestrator_to_3000.py
 Set `automation.official_company_career_portals_only` to `true` to submit through the direct ATS stages (Ashby, Greenhouse, Lever, and Workable) rather than aggregator portals. Discovery and applications are filtered by the configured roles, experience ceiling, location rules, compensation floor, posting age, and resume match. International remote listings must explicitly permit working from the candidate’s country.
 
 `automation.target_total: 0` means no overall application-count limit. Set `automation.daily_cap_enabled` to `true` to apply per-portal daily caps.
+Automatic application startup stays disabled until the user completes sign-in in the dedicated Chrome profile and explicitly enables `automation.application_start_enabled` and `automation.auto_restart_orchestrator` in the private config.
 
 ## Health checks
 

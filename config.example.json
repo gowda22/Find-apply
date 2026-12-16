@@ -83,6 +83,8 @@
     "daily_caps": {},
     "default_daily_cap": null,
     "daily_cap_enabled": false,
+    "application_start_enabled": false,
+    "auto_restart_orchestrator": false,
     "max_posting_age_days": 30,
     "official_company_career_portals_only": true,
     "minimum_ctc_it_inr": "300000",
