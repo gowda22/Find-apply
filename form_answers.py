@@ -189,6 +189,7 @@ var __JA = (function (C, SKILLS, TERMS) {
     if (has('full name') || q === 'name' || q === 'name *' || q === 'your name') return text(C.full_name);
     if (has('email')) return text(C.email);
     if (has('country code', 'dial code')) return opts.length ? pick(opts, new RegExp(esc(C.phone_country_code))) : val(C.phone_country_code);
+    if (has('whatsapp') && (opts.length || has('consent', 'agree', 'indicat', 'opt'))) return yn(opts, true);
     if (has('phone', 'mobile', 'contact number', 'whatsapp')) return text(C.phone);
     if (has('linkedin')) return text(C.linkedin_url);
     if (has('github')) return text(C.github_url);

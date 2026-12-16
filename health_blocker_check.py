@@ -17,7 +17,7 @@ HEALTH_LOG = config.tmp_path("blocker_health_history.json")
 
 PORTAL_TABS = [
     ("LinkedIn", 1, "https://www.linkedin.com/login"),
-    ("Cutshort", 2, "https://cutshort.io/login"),
+    ("Cutshort", 2, "https://cutshort.io/"),
     ("Wellfound", 3, "https://wellfound.com/login"),
     ("Unstop", 5, "https://unstop.com/auth/login"),
     ("Indeed", 7, "https://secure.indeed.com/auth"),
@@ -241,6 +241,7 @@ def main():
     parser.add_argument("--no-fix", action="store_true", help="Report blockers without auto-fixing")
     parser.add_argument("--auto-restart", action="store_true", help="Restart orchestrator if down and ready")
     parser.add_argument("--harvest", action="store_true", help="Refresh Ashby/Greenhouse/Lever/Workable queues if missing/stale")
+    parser.add_argument("--open-logins", action="store_true", help="Open login pages in unauthenticated portal tabs and bring Chrome forward")
     args = parser.parse_args()
     auto_fix = not args.no_fix
 
@@ -266,6 +267,19 @@ def main():
 
     chrome_ok, auth_needed, chrome_errors = _check_chrome_and_portals(auto_fix=auto_fix)
     blockers.extend(chrome_errors)
+
+    if args.open_logins and chrome_ok:
+        import chrome_tab_manager as ctm
+        for name, tab_idx, login_url, state in auth_needed:
+            ctm.set_tab_url(tab_idx, login_url)
+        try:
+            t1 = ctm._cdp_target_for_tab(1)
+            if t1 and t1.get("webSocketDebuggerUrl"):
+                ctm._cdp_send(t1["webSocketDebuggerUrl"], "Page.bringToFront")
+        except Exception:
+            pass
+        if auth_needed:
+            fixes_applied.append(f"Opened login pages in dedicated Chrome for {len(auth_needed)} portal(s)")
 
     # Check ATS harvester queues (only run full harvest synchronously when --harvest is passed)
     queue_files = [

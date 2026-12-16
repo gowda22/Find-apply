@@ -520,8 +520,32 @@ def get_tab_info(tab_idx):
 
 
 if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser(description="Find-apply Chrome tab manager")
+    parser.add_argument("--daemon", action="store_true", help="Keep Chrome CDP process alive in background")
+    parser.add_argument("--open-logins", action="store_true", help="Navigate portal tabs to login URLs")
+    args = parser.parse_args()
+
     wid = get_job_window_id()
-    print(f"Verified Job Window ID: {wid}")
+    print(f"Verified Job Window ID: {wid}", flush=True)
+    if args.open_logins:
+        login_urls = {
+            1: "https://www.linkedin.com/login",
+            2: "https://cutshort.io/",
+            3: "https://wellfound.com/login",
+            5: "https://unstop.com/auth/login",
+            7: "https://secure.indeed.com/auth",
+            8: "https://www.naukri.com/nlogin/login",
+            9: "https://www.foundit.in/rio/login",
+            10: "https://internshala.com/login/user",
+        }
+        for idx, url in login_urls.items():
+            set_tab_url(idx, url)
+        time.sleep(1.5)
     for i in range(1, 11):
         t, u = get_tab_info(i)
-        print(f"Tab {i}: {t[:40]} ({u[:50]})")
+        print(f"Tab {i}: {t[:40]} ({u[:50]})", flush=True)
+    if args.daemon:
+        print("[ChromeManager] Daemon mode active; keeping automation Chrome alive.", flush=True)
+        while True:
+            time.sleep(30)

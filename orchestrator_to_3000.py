@@ -22,7 +22,7 @@ TARGET_TOTAL = config.TARGET_TOTAL
 # the prefix of the source column the runner writes.
 STAGES = [
     ('Wellfound', config.script_path('run_wellfound_today.py'), 240),
-    ('Harvester', config.script_path('harvest_ashby_and_greenhouse.py'), 150),
+    ('Harvester', config.script_path('harvest_ashby_and_greenhouse.py'), 300),
     ('Ashby', config.script_path('run_ashby_today.py'), 240),
     ('Greenhouse', config.script_path('apply_vetted_greenhouse.py'), 180),
     ('Lever', config.script_path('lever_batch16_runner.py'), 150),

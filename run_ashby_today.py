@@ -354,7 +354,15 @@ def apply_ashby_job(job):
         });
 
         // Radio groups (grouped by name): answer from each radio's own label
-        __groups('input[type="radio"]').forEach(list => __radio(list, titleOf(list[0])));
+        __groups('input[type="radio"]').forEach(list => {
+            const first = list[0];
+            let q = titleOf(first);
+            if (/whatsapp/i.test(first.name || '') || (first.closest('.ashby-application-form-field-entry') || {}).querySelector?.('input[type="tel"]')) {
+                const desc = list.map(r => __lbl(r)).join(' ') + ' ' + ((first.closest('.ashby-application-form-field-entry') || {}).innerText || '');
+                if (/whatsapp|consent/i.test(desc)) q = 'Do you consent to receiving WhatsApp messages?';
+            }
+            __radio(list, q);
+        });
 
         // Checkboxes: one group per name or question container; tick only what __JA answers
         const cbGroups = new Map();
