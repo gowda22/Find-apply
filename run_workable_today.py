@@ -15,8 +15,8 @@ import form_answers
 RESUME_PATH = config.RESUME_PATH
 APPLIED_CSV = config.APPLIED_CSV
 CANONICAL_CSV = config.CANONICAL_CSV
-QUEUE_FILE = '/tmp/vetted_workable_today.json'
-FAILED_FILE = '/tmp/failed_workable_jobs.json'
+QUEUE_FILE = config.tmp_path('vetted_workable_today.json')
+FAILED_FILE = config.tmp_path('failed_workable_jobs.json')
 
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_WORKABLE_TODAY = 150

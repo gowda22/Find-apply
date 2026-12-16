@@ -16,7 +16,7 @@ APPLIED_CSV = config.APPLIED_CSV
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_NK_TODAY = 150
 TAB_IDX = 8
-FAILED_FILE = '/tmp/failed_naukri_jobs.json'
+FAILED_FILE = config.tmp_path('failed_naukri_jobs.json')
 SOURCE = "naukri_direct_applied"
 C = config.CANDIDATE
 
@@ -588,7 +588,7 @@ def scan_query(query_url, applied_ids, seen_urls):
         valid.append(it)
     return valid
 
-QUERY_COOLDOWN_FILE = '/tmp/naukri_query_cooldown.json'
+QUERY_COOLDOWN_FILE = config.tmp_path('naukri_query_cooldown.json')
 
 def load_query_cooldown():
     cd = config.load_json(QUERY_COOLDOWN_FILE, {})

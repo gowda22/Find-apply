@@ -13,7 +13,7 @@ import config
 import form_answers
 
 C = config.CANDIDATE
-FAILED_FILE = "/tmp/failed_linkedin_jobs.json"
+FAILED_FILE = config.tmp_path("failed_linkedin_jobs.json")
 
 def record_failed_id(jid):
     FAILED_JOB_IDS.add(jid)
@@ -22,7 +22,7 @@ def record_failed_id(jid):
 FAILED_JOB_IDS = config.load_failed(FAILED_FILE)
 
 APPLIED_CSV = config.APPLIED_CSV
-JS_TMP_FILE = "/tmp/li_fast_exec.js"
+JS_TMP_FILE = config.tmp_path("li_fast_exec.js")
 MAX_LI_PER_DAY = int((config.AUTOMATION.get('daily_caps') or {}).get('linkedin', config.AUTOMATION.get('default_daily_cap', 30)))
 TARGET_TOTAL = config.TARGET_TOTAL
 TAB_IDX = 1
@@ -977,7 +977,7 @@ def process_search_query(search_url):
 
     return False
 
-QUERY_COOLDOWN_FILE = "/tmp/linkedin_query_cooldown.json"
+QUERY_COOLDOWN_FILE = config.tmp_path("linkedin_query_cooldown.json")
 
 def load_query_cooldown():
     return config.load_json(QUERY_COOLDOWN_FILE, {})

@@ -17,7 +17,7 @@ CANONICAL_CSV = config.CANONICAL_CSV
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_INDEED_TODAY = 80
 TAB_IDX = 7
-FAILED_FILE = '/tmp/failed_indeed_jobs.json'
+FAILED_FILE = config.tmp_path('failed_indeed_jobs.json')
 C = config.CANDIDATE
 
 GENERIC_COMPANIES = {'confidential', 'companynameconfidential', 'techstartup', 'companyname', 'clientof', 'hiringfor'}
@@ -43,7 +43,7 @@ QUERIES = [
     "https://in.indeed.com/jobs?q=flutter+developer+fresher&l=India&fromage=2",
 ]
 
-COOLDOWN_FILE = '/tmp/indeed_query_cooldown.json'
+COOLDOWN_FILE = config.tmp_path('indeed_query_cooldown.json')
 
 def load_cooldowns():
     return config.load_json(COOLDOWN_FILE, {})

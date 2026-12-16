@@ -17,7 +17,7 @@ CANONICAL_CSV = config.CANONICAL_CSV
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_WELLFOUND_TODAY = 200
 TAB_IDX = 3
-QUERY_COOLDOWN_FILE = '/tmp/wellfound_query_cooldown.json'
+QUERY_COOLDOWN_FILE = config.tmp_path('wellfound_query_cooldown.json')
 
 QUERIES = [
     "https://wellfound.com/jobs",
@@ -97,7 +97,7 @@ def save_query_cooldown(cd):
     except Exception:
         pass
 
-FAILED_WF_FILE = '/tmp/failed_wellfound_jobs.json'
+FAILED_WF_FILE = config.tmp_path('failed_wellfound_jobs.json')
 
 def record_seen_wf(val):
     if val:

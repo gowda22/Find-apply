@@ -17,6 +17,7 @@
 # Core orchestration and shared helpers
 !orchestrator_to_3000.py
 !watchdog_1hr.py
+!health_blocker_check.py
 !chrome_tab_manager.py
 !experience_filter.py
 !otp_helper.py

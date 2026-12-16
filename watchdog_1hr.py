@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
+"""Cross-platform orchestrator health check and auto-restart helper."""
 import csv
 import json
 import os
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
+
+import psutil
 
 import config
 
@@ -14,6 +17,7 @@ HISTORY_FILE = config.HISTORY_FILE
 ORCHESTRATOR_SCRIPT = config.script_path('orchestrator_to_3000.py')
 LOG_FILE = config.LOG_FILE
 TARGET_TOTAL = config.TARGET_TOTAL
+
 
 def get_applied_count():
     count = 0
@@ -24,36 +28,64 @@ def get_applied_count():
                     count += 1
     return count
 
+
+def _find_matching_pids(fragment):
+    my_pid = os.getpid()
+    pids = []
+    frag = fragment.lower()
+    for proc in psutil.process_iter(['pid', 'cmdline']):
+        try:
+            pid = proc.info['pid']
+            if pid == my_pid:
+                continue
+            cmd = " ".join(proc.info['cmdline'] or []).lower()
+            if frag in cmd:
+                pids.append(pid)
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            continue
+    return pids
+
+
 def check_orchestrator_running():
-    try:
-        res = subprocess.run(['pgrep', '-f', r'[Pp]ython.*orchestrator_to_3000\.py'], capture_output=True, text=True)
-        pids = [p.strip() for p in res.stdout.split() if p.strip()]
-        # Filter out current process PID
-        my_pid = str(os.getpid())
-        pids = [p for p in pids if p != my_pid]
-        return len(pids) > 0, pids
-    except Exception:
-        return False, []
+    pids = _find_matching_pids('orchestrator_to_3000.py')
+    return len(pids) > 0, [str(p) for p in pids]
+
 
 def restart_orchestrator():
     print("Restarting orchestrator_to_3000.py in background...")
-    # A runner left over from a dead orchestrator would drive the same Chrome tab as the new one.
     from orchestrator_to_3000 import STAGES
     for _, script, _ in STAGES:
-        subprocess.run(['pkill', '-TERM', '-f', script])
+        name = os.path.basename(script)
+        for pid in _find_matching_pids(name):
+            try:
+                psutil.Process(pid).terminate()
+            except Exception:
+                pass
     time.sleep(2)
-    with open(LOG_FILE, 'a') as log:
-        proc = subprocess.Popen([sys.executable, '-u', ORCHESTRATOR_SCRIPT], stdin=subprocess.DEVNULL,
-                                stdout=log, stderr=subprocess.STDOUT, cwd=config.BASE_DIR, start_new_session=True)
+    kwargs = {
+        "stdin": subprocess.DEVNULL,
+        "cwd": config.BASE_DIR,
+    }
+    if sys.platform.startswith("win"):
+        kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+    with open(LOG_FILE, 'a', encoding='utf-8') as log:
+        proc = subprocess.Popen(
+            [sys.executable, '-u', ORCHESTRATOR_SCRIPT],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            **kwargs,
+        )
     print(f"Launched new orchestrator PID: {proc.pid}")
     return proc.pid
+
 
 def run_health_check():
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     current_count = get_applied_count()
     remaining = TARGET_TOTAL - current_count
-    
-    # Load history
+
     history = []
     if os.path.exists(HISTORY_FILE):
         try:
@@ -64,7 +96,7 @@ def run_health_check():
 
     last_record = history[-1] if history else None
     diff_last_check = current_count - last_record['count'] if last_record else 0
-    
+
     is_running, pids = check_orchestrator_running()
     action = "NONE"
 
@@ -88,21 +120,21 @@ def run_health_check():
         "is_running": is_running,
         "pids": pids,
         "status": status_msg,
-        "action": action
+        "action": action,
     }
 
     history.append(report)
-    # Keep last 100 history records
     history = history[-100:]
     with open(HISTORY_FILE, 'w', encoding='utf-8') as f:
         json.dump(history, f, indent=2)
 
     return report
 
+
 if __name__ == '__main__':
     rep = run_health_check()
     print("=" * 60)
-    print("⏱️  HOURLY AUTOMATED HEALTH CHECK REPORT")
+    print("AUTOMATED HEALTH CHECK REPORT")
     print("=" * 60)
     print(f"Timestamp:       {rep['timestamp']}")
     print(f"Applied Count:   {rep['count']} / {rep['target']} (Remaining: {rep['remaining']})")

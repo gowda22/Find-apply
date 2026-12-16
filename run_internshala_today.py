@@ -18,7 +18,7 @@ APPLIED_CSV = config.APPLIED_CSV
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_INTERNSHALA_TODAY = 80
 TAB_IDX = 10
-FAILED_FILE = '/tmp/failed_internshala_jobs.json'
+FAILED_FILE = config.tmp_path('failed_internshala_jobs.json')
 SOURCE = "internshala_direct_applied"
 C = config.CANDIDATE
 
@@ -414,7 +414,7 @@ def apply_job(item):
         config.end_submit()
 
 
-QUERY_COOLDOWN_FILE = '/tmp/internshala_query_cooldown.json'
+QUERY_COOLDOWN_FILE = config.tmp_path('internshala_query_cooldown.json')
 
 def load_query_cooldown():
     cd = config.load_json(QUERY_COOLDOWN_FILE, {})

@@ -14,7 +14,7 @@ import form_answers
 APPLIED_CSV = config.APPLIED_CSV
 CANONICAL_CSV = config.CANONICAL_CSV
 RESUME_PATH = config.RESUME_PATH
-FAILED_FILE = '/tmp/failed_greenhouse_jobs.json'
+FAILED_FILE = config.tmp_path('failed_greenhouse_jobs.json')
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_GH_TODAY = 250
 C = config.CANDIDATE
@@ -674,7 +674,7 @@ def submit_and_log(company, title, queue_url, score, guessed):
             record_failed_gh(queue_url)
         return False
 
-VETTED_JOBS = config.load_json('/tmp/vetted_greenhouse_today.json', [])
+VETTED_JOBS = config.load_json(config.tmp_path('vetted_greenhouse_today.json'), [])
 
 if __name__ == '__main__':
     print("=== Launching Vetted Greenhouse Batch Runner ===")

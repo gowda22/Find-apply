@@ -10,6 +10,8 @@ import time
 from datetime import datetime
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TMP_DIR = os.path.join(BASE_DIR, ".runtime")
+os.makedirs(TMP_DIR, exist_ok=True)
 CONFIG_PATH = os.environ.get("JOB_APPLY_CONFIG") or os.path.join(BASE_DIR, "config.json")
 
 DEFAULT_CONFIG = {
@@ -247,6 +249,12 @@ except ValueError:
 def script_path(filename):
     """Resolve a script path relative to the workspace root."""
     return os.path.join(BASE_DIR, filename)
+
+
+def tmp_path(filename):
+    """Resolve a runtime queue/state path inside the cross-platform .runtime directory."""
+    os.makedirs(TMP_DIR, exist_ok=True)
+    return os.path.join(TMP_DIR, filename)
 
 
 def require_config():

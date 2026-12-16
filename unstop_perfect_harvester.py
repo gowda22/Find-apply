@@ -18,7 +18,7 @@ APPLIED_CSV = config.APPLIED_CSV
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_UNSTOP_TODAY = 350
 TAB_IDX = 5
-FAILED_FILE = '/tmp/failed_unstop_jobs.json'
+FAILED_FILE = config.tmp_path('failed_unstop_jobs.json')
 SOURCE = 'unstop_direct_applied'
 C = config.CANDIDATE
 

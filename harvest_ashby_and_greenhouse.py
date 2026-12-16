@@ -28,10 +28,10 @@ def _save_queue(path, jobs):
     config.write_json_atomic(path, jobs)
 
 APPLIED_CSV = config.APPLIED_CSV
-ASHBY_QUEUE = '/tmp/vetted_ashby_today.json'
-GH_QUEUE = '/tmp/vetted_greenhouse_today.json'
-LEVER_QUEUE = '/tmp/lever_batch16_queue.json'
-WORKABLE_QUEUE = '/tmp/vetted_workable_today.json'
+ASHBY_QUEUE = config.tmp_path('vetted_ashby_today.json')
+GH_QUEUE = config.tmp_path('vetted_greenhouse_today.json')
+LEVER_QUEUE = config.tmp_path('lever_batch16_queue.json')
+WORKABLE_QUEUE = config.tmp_path('vetted_workable_today.json')
 
 ASHBY_COMPANIES = [
     'SigNoz', 'Supabase', 'Linear', 'Perplexity', 'Tavus',

@@ -18,7 +18,7 @@ CANONICAL_CSV = config.CANONICAL_CSV
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_CUTSHORT_TODAY = 80
 TAB_IDX = 2
-FAILED_FILE = '/tmp/failed_cutshort_jobs.json'
+FAILED_FILE = config.tmp_path('failed_cutshort_jobs.json')
 C = config.CANDIDATE
 
 GENERIC_COMPANIES = {'confidential', 'companynameconfidential', 'techstartup', 'companyname', 'clientof', 'hiringfor'}

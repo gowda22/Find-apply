@@ -16,7 +16,7 @@ import form_answers
 RESUME_PATH = config.RESUME_PATH
 APPLIED_CSV = config.APPLIED_CSV
 CANONICAL_CSV = config.CANONICAL_CSV
-QUEUE_FILE = '/tmp/vetted_ashby_today.json'
+QUEUE_FILE = config.tmp_path('vetted_ashby_today.json')
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_ASHBY_TODAY = 150
 TAB_IDX = 4
@@ -27,7 +27,7 @@ SENIOR_BLACKLIST = STRICT_SENIOR_BLACKLIST + [
 ]
 
 GENERIC_COMPANIES = {'confidential', 'companynameconfidential', 'techstartup', 'companyname', 'clientof', 'hiringfor'}
-FAILED_FILE = '/tmp/failed_ashby_jobs.json'
+FAILED_FILE = config.tmp_path('failed_ashby_jobs.json')
 SOURCE = "ashby_direct_applied"
 SUCCESS_PHRASES = ['application was successfully submitted', 'application submitted', 'application success',
                    'thank you for submitting', 'thanks for submitting', 'thank you for applying', 'thanks for applying',

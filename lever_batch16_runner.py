@@ -16,8 +16,8 @@ import form_answers
 RESUME_PATH = config.RESUME_PATH
 APPLIED_CSV = config.APPLIED_CSV
 CANONICAL_CSV = config.CANONICAL_CSV
-QUEUE_FILE = '/tmp/lever_batch16_queue.json'
-FAILED_FILE = '/tmp/failed_lever_jobs.json'
+QUEUE_FILE = config.tmp_path('lever_batch16_queue.json')
+FAILED_FILE = config.tmp_path('failed_lever_jobs.json')
 
 TARGET_TOTAL = config.TARGET_TOTAL
 MAX_LEVER_TODAY = 150

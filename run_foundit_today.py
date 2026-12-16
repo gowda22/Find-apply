@@ -121,8 +121,8 @@ def navigate(url):
     chrome_tab_manager.set_tab_url(TAB_IDX, url)
     time.sleep(2.6)
 
-FAILED_FILE = '/tmp/failed_foundit_jobs.json'
-COOLDOWN_FILE = '/tmp/foundit_query_cooldown.json'
+FAILED_FILE = config.tmp_path('failed_foundit_jobs.json')
+COOLDOWN_FILE = config.tmp_path('foundit_query_cooldown.json')
 
 def get_failed_jobs():
     return config.load_failed(FAILED_FILE)
