@@ -145,7 +145,7 @@ def _check_chrome_and_portals(auto_fix=True):
         "Cutshort": """(() => {
             const u = location.href.toLowerCase();
             if (u.includes('/login')) return 'LOGIN';
-            const btn = Array.from(document.querySelectorAll('a,button')).find(el => /^(login|sign in)$/i.test((el.innerText||'').trim()));
+            const btn = Array.from(document.querySelectorAll('a,button')).find(el => /^(candidate login|login|sign in)$/i.test((el.innerText||'').trim()));
             return btn ? 'LOGIN' : 'OK';
         })()""",
         "Wellfound": """(() => {
@@ -159,7 +159,7 @@ def _check_chrome_and_portals(auto_fix=True):
         "Unstop": """(() => {
             const u = location.href.toLowerCase();
             if (u.includes('/auth/login') || u.includes('/login')) return 'LOGIN';
-            const btn = Array.from(document.querySelectorAll('a,button')).find(el => /^login$/i.test((el.innerText||'').trim()));
+            const btn = Array.from(document.querySelectorAll('header a, header button, header span, nav a, nav button, nav span')).find(el => /^(login|sign in)$/i.test((el.innerText||'').trim()));
             return btn ? 'LOGIN' : 'OK';
         })()""",
         "Indeed": """(() => {
@@ -186,8 +186,8 @@ def _check_chrome_and_portals(auto_fix=True):
         "Internshala": """(() => {
             const u = location.href.toLowerCase();
             if (u.includes('/login')) return 'LOGIN';
-            const btn = document.querySelector('button[data-target="#login-modal"], a[href*="/login"]');
-            return (btn && btn.offsetParent !== null) ? 'LOGIN' : 'OK';
+            const btn = Array.from(document.querySelectorAll('a,button')).find(el => /^(login|login with google|sign in)$/i.test((el.innerText||'').trim()));
+            return btn ? 'LOGIN' : 'OK';
         })()""",
     }
 
