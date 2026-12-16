@@ -87,7 +87,7 @@ DEFAULT_CONFIG = {
         "transcript_upload_name": "Candidate_Transcript.pdf",
     },
     "automation": {
-        "target_total": 3000,
+        "target_total": 0,  # zero means no arbitrary overall cap; quality filters still apply
         "gmail_cli": ["gmail"],
         # Job location must mention one of these. "remote" alone is not enough (usually means US-remote).
         "allowed_locations": [
@@ -104,6 +104,11 @@ DEFAULT_CONFIG = {
         "resume_tracks": {},
         "daily_caps": {},            # per-portal applied/day caps, e.g. {"linkedin": 25}
         "default_daily_cap": 30,
+        "daily_cap_enabled": False,
+        "max_posting_age_days": 30,
+        "exclude_big_companies": False,
+        "official_company_career_portals_only": False,
+        "target_roles": [],
         "failed_ttl_hours": 72,      # failed jobs are retried after this
         "extra_applied_logs": [],    # TSV logs from manual applying (date,status,company,role,portal,track,url,...)
     },

@@ -25,22 +25,22 @@
     "graduation_date": "08/01/2026",
     "cgpa": "8.5",
     "percentage": "85",
-    "experience_years": "1",
-    "current_company": "Student / Fresher",
-    "current_title": "Software Engineering Intern",
-    "headline": "Software Engineer | B.Tech CSE (2026)",
-    "summary": "B.Tech Computer Science graduate (Class of 2026) with ~1 year of software internship experience building Full-Stack, Python, TypeScript, React, Node.js, and AI systems. Available immediately.",
-    "cover_letter": "I am a B.Tech Computer Science & Engineering student (Class of 2026) with hands-on internship experience in Python, TypeScript, React, Node.js, FastAPI, SQL, and AI/ML. I am available immediately and excited to contribute to your engineering team.",
-    "ai_tools_answer": "I actively use AI coding assistants daily for full-stack engineering, API design, and automated testing.",
+    "experience_years": "0",
+    "current_company": "Not currently employed full-time",
+    "current_title": "Fresher / Entry Level",
+    "headline": "2026 Engineering Graduate | Fresher | Software Engineer",
+    "summary": "Replace with verified resume details. Do not count internship or training as full-time employment.",
+    "cover_letter": "Replace with a role-specific cover letter using verified skills and experience.",
+    "ai_tools_answer": "",
     "why_join_answer": "I am excited by your engineering standards, product mission, and the opportunity to build scalable systems.",
-    "expected_ctc_inr": "800000",
-    "expected_ctc_display": "8,00,000 INR",
-    "expected_ctc_lpa": "8",
-    "expected_stipend_inr": "15000",
+    "expected_ctc_inr": "600000",
+    "expected_ctc_display": "6,00,000 INR",
+    "expected_ctc_lpa": "6",
+    "expected_stipend_inr": "0",
     "current_ctc_inr": "0",
     "notice_period_days": "0",
     "notice_period_text": "Immediate",
-    "referral_source": "LinkedIn",
+    "referral_source": "Company careers page",
     "gender_preference": "decline",
     "resume_filename": "resume.pdf",
     "resume_upload_name": "Candidate_Resume.pdf",
@@ -55,19 +55,19 @@
     ],
     "willing_to_relocate": true,
     "how_heard": "Company careers page",
-    "fallback_text": "Yes. I am comfortable with this and keen to contribute; happy to discuss details in an interview.",
+    "fallback_text": "",
     "prefer_cgpa": false,
     "race": [],
     "religion": "",
     "nationality": ""
   },
   "automation": {
-    "target_total": 3000,
+    "target_total": 0,
     "gmail_cli": [
       "gmail"
     ],
-    "max_min_years": 1,
-    "min_match_score": 35,
+    "max_min_years": 2,
+    "min_match_score": 20,
     "skills": [
       "python",
       "javascript",
@@ -78,43 +78,19 @@
       "git",
       "docker"
     ],
-    "skip_stacks": [
-      ".net",
-      "flutter",
-      "sap",
-      "embedded"
-    ],
-    "resume_tracks": {
-      "ai_engineering": {
-        "file": "resumes/resume_ai.pdf",
-        "keywords": [
-          "ai",
-          "ml",
-          "machine learning",
-          "llm",
-          "data"
-        ]
-      },
-      "software_engineering": {
-        "file": "resumes/resume_swe.pdf",
-        "keywords": [
-          "software",
-          "backend",
-          "frontend",
-          "full stack",
-          "developer",
-          "engineer"
-        ]
-      },
-      "general": {
-        "file": "resume.pdf"
-      }
-    },
-    "daily_caps": {
-      "linkedin": 20
-    },
-    "default_daily_cap": 20,
+    "skip_stacks": [],
+    "resume_tracks": {},
+    "daily_caps": {},
+    "default_daily_cap": null,
+    "daily_cap_enabled": false,
+    "max_posting_age_days": 30,
+    "official_company_career_portals_only": true,
+    "minimum_ctc_it_inr": "300000",
+    "minimum_ctc_non_it_inr": "480000",
+    "international_expected_salary_usd_target": "24000",
+    "international_salary_text": "Open to market-standard compensation, negotiable based on the role, responsibilities and overall benefits.",
     "failed_ttl_hours": 72,
-    "extra_applied_logs": []
+    "extra_applied_logs": [],
+    "target_roles": []
   }
 }

@@ -16,7 +16,7 @@ import config
 
 APPLIED_CSV = config.APPLIED_CSV
 CANONICAL_CSV = config.CANONICAL_CSV
-TARGET_TOTAL = config.TARGET_TOTAL
+TARGET_TOTAL = config.TARGET_TOTAL  # 0 means unlimited
 
 # (name, script, stage timeout seconds). The name's lowercase is the portal key for daily caps and
 # the prefix of the source column the runner writes.
@@ -35,6 +35,9 @@ STAGES = [
     ('Cutshort', config.script_path('run_cutshort_today.py'), 150),
     ('Indeed', config.script_path('run_indeed_today.py'), 150),
 ]
+if config.AUTOMATION.get('official_company_career_portals_only'):
+    direct_ats = {'Harvester', 'Ashby', 'Greenhouse', 'Lever', 'Workable'}
+    STAGES = [stage for stage in STAGES if stage[0] in direct_ats]
 STOP_GRACE = 100  # seconds a runner gets after SIGTERM to finish logging a submission in progress
 
 
@@ -56,8 +59,14 @@ def applied_today(portal):
 
 
 def daily_cap(portal):
+    if not config.AUTOMATION.get('daily_cap_enabled', True):
+        return None
     caps = config.AUTOMATION.get('daily_caps') or {}
     return int(caps.get(portal, config.AUTOMATION.get('default_daily_cap', 30)))
+
+
+def target_reached(total):
+    return TARGET_TOTAL > 0 and total >= TARGET_TOTAL
 
 
 def sync_extra_logs():
@@ -111,9 +120,9 @@ def run_stage(script, timeout):
 
 def main():
     print("=" * 70)
-    print(f"🚀 JOB ORCHESTRATOR (target {TARGET_TOTAL} applied)")
-    print(f"🎯 Filters: min experience <= {config.AUTOMATION.get('max_min_years', 1)} yr | Tech roles | Paid | <=48h | allowed locations | resume match >= {config.AUTOMATION.get('min_match_score', 35)}")
-    print("🛡️ Company Filter: Big Famous MNCs Skipped (Targeting Startups & SMEs)")
+    print(f"🚀 JOB ORCHESTRATOR ({'unlimited eligible applications' if TARGET_TOTAL <= 0 else f'target {TARGET_TOTAL} applied'})")
+    print(f"🎯 Filters: min experience <= {config.AUTOMATION.get('max_min_years', 2)} yr | selected roles | paid | <= {config.AUTOMATION.get('max_posting_age_days', 30)} days | allowed locations | resume match >= {config.AUTOMATION.get('min_match_score', 20)}")
+    print(f"🛡️ Applications: {'official company career portals only' if config.AUTOMATION.get('official_company_career_portals_only') else 'configured portals'}")
     print(f"⏰ Start Time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 70)
 
@@ -131,18 +140,18 @@ def main():
     while True:
         round_start_total = count_applied()
         total = count_applied()
-        remaining = TARGET_TOTAL - total
+        remaining = max(0, TARGET_TOTAL - total) if TARGET_TOTAL > 0 else 'unlimited eligible'
         print(f"\n{'#'*70}")
         print(f" ROUND {round_num} | Current Applied: {total} / {TARGET_TOTAL} | Remaining: {remaining}")
         print(f"{'#'*70}\n")
 
-        if total >= TARGET_TOTAL:
+        if target_reached(total):
             print(f"\n🎉 Target reached: {total} applied jobs.")
             break
 
         for name, script_path, stage_timeout in STAGES:
             total = count_applied()
-            if total >= TARGET_TOTAL:
+            if target_reached(total):
                 break
 
             if name == 'Harvester':
@@ -162,7 +171,7 @@ def main():
             if name != 'Harvester':
                 portal = name.lower()
                 done_today, cap = applied_today(portal), daily_cap(portal)
-                if done_today >= cap:
+                if cap is not None and done_today >= cap:
                     print(f">>> [Stage: {name}] Daily cap reached ({done_today}/{cap}); skipping.")
                     continue
 

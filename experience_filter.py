@@ -197,100 +197,177 @@ def is_unpaid_or_low_salary(title="", salary_str="", body_text=""):
     if re.search(r'\b(?:this|position|role|internship|opportunity|stipend|compensation|job)\b[^.\n]{0,40}\bunpaid\b', b_text):
         return True, "Body text indicates unpaid opportunity"
 
+    fee_patterns = (
+        r'\bregistration\s+fee\b', r'\brecruitment\s+fee\b', r'\bplacement\s+fee\b',
+        r'\btraining\s+fee\b', r'\bapplication\s+fee\b', r'\bcandidate\s+must\s+pay\b',
+        r'\bpay\s+(?:a\s+)?(?:fee|charges?)\b', r'\bcharges?\s+(?:are\s+)?applicable\b'
+    )
+    fee_exempt = any(phrase in b_text for phrase in ('no registration fee', 'no recruitment fee', 'no application fee', 'no training fee', 'no fees'))
+    if not fee_exempt:
+        for pattern in fee_patterns:
+            if re.search(pattern, b_text):
+                return True, "Listing appears to require a candidate-paid fee"
+
     return False, "Paid role"
 
+
+def is_below_candidate_minimum(title="", salary_str=""):
+    """Reject a listed India salary range only when its lowest published amount is below the user's floor."""
+    sal = (salary_str or '').lower().replace(',', '')
+    if not sal or re.search(r'\b(usd|eur|gbp|cad|aed|sgd|dollar|euro|pound)\b|\$', sal):
+        return False, "Salary not comparable to India floor"
+    non_it = any(term in (title or '').lower() for term in
+                 ('business analyst', 'product analyst', 'operations analyst', 'mis analyst', 'data analyst', 'reporting analyst'))
+    floor = float(config.CANDIDATE.get('minimum_ctc_non_it_inr' if non_it else 'minimum_ctc_it_inr', 480000 if non_it else 300000))
+    floor_lpa = floor / 100000
+    m = re.search(r'(\d+(?:\.\d+)?)\s*(?:-|to|–)\s*(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|lacs?)', sal)
+    if m:
+        low_lpa = float(m.group(1))
+        if low_lpa < floor_lpa:
+            return True, f"Published salary starts below candidate minimum ({low_lpa:g} < {floor_lpa:g} LPA)"
+        return False, "Published salary meets candidate minimum"
+    m = re.search(r'(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|lacs?)', sal)
+    if m and float(m.group(1)) < floor_lpa:
+        return True, f"Published salary is below candidate minimum ({m.group(1)} < {floor_lpa:g} LPA)"
+    m = re.search(r'(?:₹|rs\.?|inr)\s*(\d+)\s*(?:-|to|–)?\s*(\d+)?\s*(?:/\s*(?:month|mo)|per\s+month|monthly)\b', sal)
+    if m:
+        low_monthly = int(m.group(1))
+        if low_monthly * 12 < floor:
+            return True, f"Published monthly salary is below candidate minimum (₹{low_monthly}/month)"
+    return False, "Published salary meets or may meet candidate minimum"
+
 def is_big_famous_company(company_name=""):
-    """
-    Validates that a company is NOT one of the mega corporations where chances are slim.
-    Uses word-boundary matching for short acronyms so boutique startups are not falsely rejected.
-    """
+    """Optional company-size filter; personalized profiles can include all employers."""
+    if not config.AUTOMATION.get('exclude_big_companies', False):
+        return False, "Company-size exclusions disabled"
     if not company_name:
         return False, "No company name provided"
     comp_clean = company_name.lower().strip()
     for mnc in BIG_FAMOUS_COMPANIES_BLACKLIST:
         if len(mnc) <= 4 or ' ' not in mnc and len(mnc) <= 5:
             if _has_term(comp_clean, mnc):
-                return True, f"Big famous company matched: '{mnc}' (chances are slim, skipped)"
-        else:
-            if mnc in comp_clean:
-                return True, f"Big famous company matched: '{mnc}' (chances are slim, skipped)"
-    return False, "Target startup / boutique / mid-sized tech company"
+                return True, f"Big company matched: '{mnc}'"
+        elif mnc in comp_clean:
+            return True, f"Big company matched: '{mnc}'"
+    return False, "Company allowed"
 
-def is_posted_within_48_hours(date_str):
-    """
-    Validates that a job was posted within 48 hours (<= 2 days).
-    Handles relative phrases ('Today', '1 day ago', '2 days ago'), calendar dates ('Dec 5', '05 Dec'),
-    and ISO-8601 dates/timestamps ('2026-12-06T22:39:47+00:00', '2026-12-06').
-    """
+
+def _target_role_matches(title):
+    text = re.sub(r'[^a-z0-9+#.]+', ' ', (title or '').lower()).strip()
+    roles = (config.AUTOMATION.get('target_roles') or []) + (config.AUTOMATION.get('target_role_aliases') or [])
+    return any(re.search(r'(?<![a-z0-9])' + re.escape(re.sub(r'[^a-z0-9+#.]+', ' ', role.lower()).strip()) + r'(?![a-z0-9])', text)
+               for role in roles if role)
+
+
+def posting_age_days(date_str):
+    """Return a best-effort age in days, or None when the posting age is unknown."""
     if not date_str:
-        return True, "No date provided, relying on 48h query filter"
-
-    s = date_str.lower().strip()
-
-    # 1. Immediate / hour-level indicators (< 24h)
-    if any(k in s for k in [
-        'just now', 'today', 'few hours', 'hour ago', 'hours ago', 
-        'min ago', 'mins ago', 'minute', 'minutes', 'yesterday', '1 day ago', '24h', '24 hours',
-        'less than 24', 'within 24'
-    ]):
-        return True, f"Within 48h ({s})"
-
-    # 2. ISO-8601 timestamp or YYYY-MM-DD date check
+        return None
+    s = str(date_str).lower().strip()
+    if any(k in s for k in ('just now', 'today', 'few hours', 'hour ago', 'hours ago', 'min ago', 'mins ago', 'minute ago', 'minutes ago')):
+        m = re.search(r'(\d+(?:\.\d+)?)\s*(?:h|hour|hours)', s)
+        return float(m.group(1)) / 24 if m else 0.0
+    m = re.search(r'(\d+)\s*(?:d|day|days)\b', s)
+    if m:
+        return float(m.group(1))
+    m = re.search(r'(\d+)\s*(?:w|week|weeks)\b', s)
+    if m:
+        return float(m.group(1)) * 7
+    m = re.search(r'(\d+)\s*(?:mo|month|months)\b', s)
+    if m:
+        return float(m.group(1)) * 30
     m_iso = re.search(r'(\d{4}-\d{2}-\d{2}(?:[t ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:z|[+-]\d{2}:?\d{2})?)?)', s)
     if m_iso:
-        iso_raw = m_iso.group(1).replace(' ', 'T').replace('z', '+00:00')
+        raw = m_iso.group(1).replace(' ', 'T').replace('z', '+00:00')
         try:
-            if 't' in iso_raw.lower():
-                dt = datetime.fromisoformat(iso_raw.upper())
+            if 't' in raw.lower():
+                dt = datetime.fromisoformat(raw.upper())
                 if dt.tzinfo is None:
                     dt = dt.replace(tzinfo=timezone.utc)
-                now_utc = datetime.now(timezone.utc)
-                age_hours = (now_utc - dt).total_seconds() / 3600.0
-                if age_hours <= 48.5:
-                    return True, f"Within 48h (ISO age: {age_hours:.1f}h)"
-                return False, f"Exceeds 48h (ISO posted {age_hours:.1f}h ago: {iso_raw})"
-            else:
-                dt = datetime.strptime(iso_raw, '%Y-%m-%d').date()
-                today_d = datetime.now().date()
-                age_days = (today_d - dt).days
-                if age_days <= 2:
-                    return True, f"Within 48h (ISO date {iso_raw}, {age_days}d ago)"
-                return False, f"Exceeds 48h (ISO date {iso_raw}, {age_days}d ago)"
+                return max(0.0, (datetime.now(timezone.utc) - dt).total_seconds() / 86400)
+            dt = datetime.strptime(raw, '%Y-%m-%d').date()
+            return max(0.0, (datetime.now().date() - dt).days)
         except Exception:
             pass
+    # Calendar dates without a year, including 'Dec 5' and '5 Dec'.
+    for fmt in ('%b %d', '%B %d', '%d %b', '%d %B'):
+        try:
+            dt = datetime.strptime(re.sub(r'\b(\d)(st|nd|rd|th)\b', r'\1', s.title()), fmt)
+            dt = dt.replace(year=datetime.now().year)
+            age = (datetime.now().date() - dt.date()).days
+            if age < -1:
+                dt = dt.replace(year=dt.year - 1)
+                age = (datetime.now().date() - dt.date()).days
+            return max(0.0, float(age))
+        except Exception:
+            pass
+    if any(k in s for k in ('30+', 'year ago', 'years ago')):
+        return 30.0
+    return None
 
-    # 3. Days pattern: strictly <= 2 days (48 hours)
-    m_days = re.search(r'\b(\d+)\s*(?:d|day|days)\b', s)
-    if m_days:
-        days = int(m_days.group(1))
-        if days <= 2:
-            return True, f"Within 48h ({days} days ago)"
-        else:
-            return False, f"Exceeds 48h ({days} days ago > 2 days)"
 
-    # 4. Explicit long durations: weeks, months, 30+
-    if any(k in s for k in ['month', 'months', 'week', 'weeks', '30+', 'year', 'years']):
-        return False, f"Exceeds 48h ({s})"
+def is_posted_within_48_hours(date_str):
+    """Compatibility wrapper: accept jobs through the configured age window (up to 30 days)."""
+    age = posting_age_days(date_str)
+    if age is None:
+        return True, "Posting age unknown; keep for source-query validation"
+    max_days = float(config.AUTOMATION.get('max_posting_age_days', 2))
+    if age <= max_days:
+        return True, f"Posting age {age:.1f} days (within {max_days:g}-day window)"
+    return False, f"Posting age {age:.1f} days exceeds {max_days:g}-day window"
 
-    # 5. Check calendar dates with BOTH zero-padded and unpadded days (e.g. 'Dec 5', 'Dec 05', '5 Dec', '05 Dec')
-    now = datetime.now()
-    valid_dates = []
-    for d in range(3):  # Today (d=0), Yesterday (d=1), 2 days ago (d=2)
-        dt = now - timedelta(days=d)
-        mon = dt.strftime('%b').lower()
-        day_unpad = str(dt.day)
-        day_pad = f"{dt.day:02d}"
-        valid_dates.extend([f"{day_unpad} {mon}", f"{mon} {day_unpad}", f"{day_pad} {mon}", f"{mon} {day_pad}"])
 
-    for vd in valid_dates:
-        if re.search(r'\b' + re.escape(vd) + r'\b', s):
-            return True, f"Within 48h (date: {vd})"
+def posting_priority_score(date_str, resume_match=0, location=""):
+    """Order preferred locations first, then recency tier and verified resume fit."""
+    loc = (location or '').lower()
+    if _has_term(loc, 'bengaluru') or _has_term(loc, 'bangalore'):
+        loc_score = 500
+    elif _has_term(loc, 'karnataka'):
+        loc_score = 400
+    elif 'remote' in loc and any(k in loc for k in ('india', 'from india', 'work from india')):
+        loc_score = 300
+    elif _has_term(loc, 'india'):
+        loc_score = 200
+    elif 'remote' in loc:
+        loc_score = 100
+    else:
+        loc_score = 0
+    age = posting_age_days(date_str)
+    if age is None:
+        age_score = 0
+    elif age <= 1:
+        age_score = 50
+    elif age <= 2:
+        age_score = 40
+    elif age <= 7:
+        age_score = 30
+    elif age <= 15:
+        age_score = 20
+    else:
+        age_score = 10
+    return loc_score + age_score + max(0, float(resume_match or 0)) / 10
 
-    months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-    if any(re.search(r'\b' + m + r'\b', s) for m in months):
-        return False, f"Exceeds 48h (older calendar date: {s})"
 
-    return True, "Within 48h (default accepted)"
+def is_allowed_location(location="", title="", body_text=""):
+    """Accept prioritized India locations and international remote roles explicitly open to India."""
+    loc = (location or '').lower()
+    text = f"{loc} {(title or '').lower()} {(body_text or '').lower()}"
+    if not loc:
+        return True
+    if any(_has_term(loc, place) for place in ('bengaluru', 'bangalore', 'karnataka')):
+        return True
+    if _has_term(loc, 'india') or 'remote india' in loc or 'work from india' in text:
+        return True
+    if 'remote' not in text and not any(_has_term(loc, x) for x in ('worldwide', 'global', 'anywhere')):
+        return False
+    india_terms = ('from india', 'in india', 'india-based', 'india based', 'india applicants',
+                   'candidates in india', 'work from india', 'remote - india', 'remote, india',
+                   'worldwide', 'global remote', 'anywhere in the world')
+    international_remote = any(term in text for term in india_terms)
+    if international_remote:
+        return True
+    # Ambiguous remote listings do not prove that employees may work from India.
+    return False
 
 def is_valid_experience(title, exp_str="", url="", body_text=""):
     """
@@ -388,8 +465,8 @@ def is_valid_experience(title, exp_str="", url="", body_text=""):
 def is_valid_fresher_job(title, exp_str="", url="", date_str="", body_text="", company_name="", salary_str="", location=None):
     """
     Combined validation:
-    1. Tech allowlist & domain blacklist, minus stacks in automation.skip_stacks
-    2. Not a big famous company
+    1. User-selected target role (or generic tech allowlist when no target list is configured)
+    2. Domain exclusions, except roles explicitly selected by the user
     3. Not unpaid
     4. Minimum experience <= automation.max_min_years
     5. Recency (posted <= 48 hours)
@@ -397,58 +474,79 @@ def is_valid_fresher_job(title, exp_str="", url="", date_str="", body_text="", c
     7. Resume match score >= automation.min_match_score (only when body_text is given)
     """
     t_lower = (title or "").lower()
+    target_match = _target_role_matches(title)
 
     for st in config.AUTOMATION.get("skip_stacks") or []:
         if _has_term(t_lower, st.lower()):
             return False, f"Stack you skip: {st}"
 
-    # 1. Reject non-tech domains
-    t_clean = t_lower.replace("recruiter recently active", "").replace("recruiter active", "")
-    for db in DOMAIN_BLACKLIST:
-        if re.search(r'\b' + re.escape(db) + r'\b', t_clean):
-            return False, f"Non-tech / Blacklisted domain: {db}"
+    # 1. Respect the user's explicit role list when present.
+    configured_roles = config.AUTOMATION.get('target_roles') or []
+    if configured_roles and not target_match:
+        return False, "Title does not match a selected target role"
 
-    # 2. Must match tech allowlist (word boundary for all keywords)
+    # 2. Reject unrelated domains, except explicitly selected role titles.
+    t_clean = t_lower.replace("recruiter recently active", "").replace("recruiter active", "")
+    if not target_match:
+        for db in DOMAIN_BLACKLIST:
+            if re.search(r'\b' + re.escape(db) + r'\b', t_clean):
+                return False, f"Non-tech / Blacklisted domain: {db}"
+
+    # 3. Targeted non-tech roles are allowed when explicitly selected.
     has_tech = False
     for ta in TECH_ALLOWLIST:
         if re.search(r'\b' + re.escape(ta) + r'\b', t_lower):
             has_tech = True
             break
-    if not has_tech:
+    if not has_tech and not target_match:
         return False, "Title does not match software/tech engineering allowlist"
 
-    # 3. Reject Big Famous Companies
+    # 4. Apply company-size exclusions only when enabled in config.
     is_big, big_reason = is_big_famous_company(company_name)
     if is_big:
         return False, big_reason
 
-    # 4. Reject Unpaid Roles
+    # 5. Reject unpaid listings, candidate-paid fees, and zero-pay roles.
     is_unpaid, unpaid_reason = is_unpaid_or_low_salary(f"{title} {url}", salary_str, body_text)
     if is_unpaid:
         return False, unpaid_reason
+    low_salary, salary_reason = is_below_candidate_minimum(title, salary_str)
+    if low_salary:
+        return False, salary_reason
 
-    # 5. Check experience
+    # 6. Check experience
     exp_ok, exp_reason = is_valid_experience(title, exp_str, url, body_text)
     if not exp_ok:
         return False, exp_reason
 
-    # 6. Check recency (<= 48 hours)
+    # 7. Prioritize the first 48 hours, then retain suitable open postings up to 30 days.
     if date_str:
         rec_ok, rec_reason = is_posted_within_48_hours(date_str)
         if not rec_ok:
             return False, rec_reason
+        age = posting_age_days(date_str)
+        if age is not None and age > 7:
+            if not body_text:
+                return False, f"Posting age {age:.0f} days; full description is needed to verify fit"
+            score, _, _ = match_score(title, body_text)
+            threshold = 85 if age > 15 else 65
+            if score is not None and score < threshold:
+                return False, f"Older posting requires a highly suitable match ({threshold}+); got {score}"
 
-    # 7. Location
-    if location is not None and not is_allowed_location(location, title):
+    # 8. Location; international remote jobs must explicitly allow working from India.
+    if location is not None and not is_allowed_location(location, title, body_text):
         return False, f"Location not allowed: '{location}'"
 
-    # 8. Resume match (needs the JD text; card-level checks without a body skip this)
+    # 9. Resume match (needs the JD text; card-level checks without a body skip this)
     score_note = ""
     if body_text:
         score, have, missing = match_score(title, body_text)
         if score is not None:
             if score < int(config.AUTOMATION.get("min_match_score", 35)):
-                return False, f"Low resume match {score} (have {have}, missing {missing})"
+                sap_entry = ('sap' in t_lower and any(term in t_lower for term in ('trainee', 'associate', 'graduate', 'junior')))
+                sap_experience_required = bool(re.search(r'\b(?:\d+\+?\s*years?|prior|previous)\b[^.\n]{0,50}\b(?:sap|abap)\b', body_text.lower()))
+                if not (sap_entry and not sap_experience_required):
+                    return False, f"Low resume match {score} (have {have}, missing {missing})"
             score_note = f", Match: {score}"
 
     return True, f"Valid Tech Fresher Job (Company: {company_name or 'OK'}, Exp: {exp_reason}, Recency: {date_str or '<=48h query'}{score_note})"

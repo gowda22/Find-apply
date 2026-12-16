@@ -6,10 +6,8 @@
 Returns the text to type, or for a choice field the option text to pick.
 1. Facts first: anything config.json knows is answered truthfully (work authorization by country,
    sponsorship, years per skill, education, CTC, notice, location, demographics -> decline).
-2. Otherwise a favorable answer, so the job isn't skipped: Yes/agree/willing for ordinary questions,
-   No for negative ones (convicted, terminated, ...), 7/10 for self-ratings, a positive sentence for text.
-   Each such question is recorded in __JA.guessed; runners put it in applied.csv's note column.
-Returns null only for a demographic question with no decline option and no fact in config.
+2. Unknown questions return null. Required fields are logged as `needs_answer` and skipped; optional
+   fields stay blank. This avoids inventing employment or personal facts.
 
 Usage in a runner:  run_js(form_answers.ANSWER_JS + your_fill_js)   (your JS then calls __JA.answer)
 """
@@ -57,34 +55,11 @@ var __JA = (function (C, SKILLS, TERMS) {
   }
 
   const guessed = [];
-  const NEGATIVE = /convict|criminal|felony|arrest|terminat|fired|dismiss|disciplinar|misconduct|pending charge|bankrupt|litigation|lawsuit|sanction|blacklist|debarred|accommodation/;
-
-  function favorable(q, opts, kind) {
-    const neg = NEGATIVE.test(q);
-    if (opts.length) {
-      return yn(opts, !neg)
-        || (neg ? null : opts.find(o => SKILLS.some(sk => term(o.toLowerCase(), sk))))
-        || (neg ? null : pick(opts, /willing|comfortable|available|interested|agree|definitely|immediate|intermediate|proficient|good|open to/i))
-        || (neg ? pick(opts, /never|none/i) : null)
-        || pick(opts, new RegExp(esc(C.city) + '|bangalore|remote|any', 'i'))
-        || opts[0];
-    }
-    const scale = q.match(/(?:out of|1\s*(?:-|to|–)\s*)(\d+)/);
-    if (/rate|rating|scale|proficien/.test(q) && scale) return String(Math.max(1, Math.round(+scale[1] * 0.7)));
-    if (kind === 'number') return neg ? '0' : String(C.experience_years || '1');
-    if (neg) return 'No';
-    return /^(are|do|did|have|has|will|would|can|could|is)\b/.test(q) ? 'Yes' : (C.fallback_text || 'Yes');
-  }
 
   function answer(question, options, kind) {
     const q = String(question || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const opts = (options || []).map(o => String(o || '').trim()).filter(o => o && !/^(select|choose|please select|--)/i.test(o));
     const fact = factAnswer(question, options, kind);
-    if (fact !== undefined || !q) return fact === undefined ? null : fact;
-    if (/\brace\b|ethnic|hispanic|latino|religion|veteran|disabilit|sexual orientation|transgender|lgbt|pronoun|gender|\bsex\b/.test(q)) return null;
-    const v = favorable(q, opts, kind);
-    if (v !== null) guessed.push(q.slice(0, 80) + ' => ' + v);
-    return v;
+    return fact === undefined || !q ? null : fact;
   }
 
   function factAnswer(question, options, kind) {
@@ -94,6 +69,21 @@ var __JA = (function (C, SKILLS, TERMS) {
     const yesNoQ = /^(are|do|did|have|has|will|would|can|could|is|were)\b/.test(q) || (opts.length && opts.every(o => /^(yes|no)\b/i.test(o)));
     const decline = () => pick(opts, /decline|prefer not|don.?t wish|do not wish|not to (say|disclose|answer|self|identify)|rather not|choose not/i);
     const text = v => opts.length ? null : val(v);
+    const requiredFor = questionText => {
+      if (typeof document === 'undefined') return null;
+      const norm = s => String(s || '').toLowerCase().replace(/[\*:?]+/g, ' ').replace(/\s+/g, ' ').trim();
+      const wanted = norm(questionText);
+      for (const field of Array.from(document.querySelectorAll('input,select,textarea'))) {
+        const labels = field.labels ? Array.from(field.labels).map(x => x.innerText || x.textContent || '') : [];
+        const parentLabel = field.closest('label');
+        if (parentLabel) labels.push(parentLabel.innerText || parentLabel.textContent || '');
+        labels.push(field.getAttribute('aria-label') || '', field.getAttribute('placeholder') || '');
+        const label = norm(labels.filter(Boolean).join(' '));
+        if (!label || !(label === wanted || label.includes(wanted) || wanted.includes(label))) continue;
+        return !!(field.required || field.getAttribute('aria-required') === 'true' || field.closest('[required],[aria-required="true"]'));
+      }
+      return null;
+    };
     if (!q) return undefined;
 
     // Demographics: your configured value when set (race list, religion, gender), otherwise decline
@@ -106,10 +96,14 @@ var __JA = (function (C, SKILLS, TERMS) {
       return decline();
     }
     if (has('religion', 'faith')) return val(C.religion) ? (opts.length ? (pick(opts, new RegExp(esc(C.religion), 'i')) || decline()) : C.religion) : decline();
-    if (has('veteran', 'disabilit', 'sexual orientation', 'transgender', 'lgbt', 'pronoun')) return decline();
+    if (has('veteran', 'disabilit', 'sexual orientation', 'transgender', 'lgbt', 'pronoun', 'marital status')) return decline();
     if ((has('gender') || /\bsex\b/.test(q)) && !has('sexual')) {
-      if (!val(C.gender)) return decline();
-      return opts.length ? (pick(opts, new RegExp('^' + esc(C.gender) + '\\b', 'i')) || decline()) : C.gender;
+      const privacyChoice = decline();
+      if (privacyChoice) return privacyChoice;
+      const required = requiredFor(q);
+      if (required === false || /\b(optional|voluntary|may choose|not required)\b/.test(q)) return null;
+      const fallbackGender = val(C.gender_required_fallback || C.gender);
+      return fallbackGender ? (opts.length ? pick(opts, new RegExp('^' + esc(fallbackGender) + '\\b', 'i')) : fallbackGender) : null;
     }
     if (has('nationality')) return opts.length ? pick(opts, new RegExp(esc(C.nationality || C.country), 'i')) : val(C.nationality || C.country);
 
@@ -122,14 +116,23 @@ var __JA = (function (C, SKILLS, TERMS) {
                                       : (opts.length ? pick(opts, new RegExp(esc(C.country), 'i')) : val(C.country));
 
     // Experience
+    if (has('month', 'months') && has('intern') && has('experience', 'exp ')) {
+      return opts.length ? expOption(opts, C.internship_experience_months) : val(C.internship_experience_months);
+    }
     if (has('year', 'yrs') && has('experience', 'exp ', 'worked with', 'working with', 'hands-on')) {
       const named = TERMS.filter(t => term(q, t));
-      const yrs = named.length && !named.some(t => SKILLS.includes(t)) ? '0' : C.experience_years;
+      const includesInternships = /\b(internship|internships|including intern|including internship)\b/.test(q);
+      const totalExperience = includesInternships ? (C.total_experience_years_including_internships || '0.5') : C.experience_years;
+      const yrs = named.length && !named.some(t => SKILLS.includes(t)) ? '0' : totalExperience;
       const need = q.match(/(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/);
       if (yesNoQ && need) return yn(opts, parseFloat(yrs) >= parseFloat(need[1]));
       return opts.length ? expOption(opts, yrs) : val(yrs);
     }
-    if (has('total experience', 'work experience', 'how many years')) return opts.length ? expOption(opts, C.experience_years) : val(C.experience_years);
+    if (has('total experience', 'work experience', 'how many years')) {
+      const includesInternships = /\b(internship|internships|including intern|including internship)\b/.test(q);
+      const yrs = includesInternships ? (C.total_experience_years_including_internships || '0.5') : C.experience_years;
+      return opts.length ? expOption(opts, yrs) : val(yrs);
+    }
 
     // Compensation and notice
     const comp = has('ctc', 'salary', 'compensation', 'package', 'stipend', 'pay ');
@@ -138,6 +141,15 @@ var __JA = (function (C, SKILLS, TERMS) {
       return has('month') ? val(C.current_ctc_monthly_inr) : (has('lpa', 'lakh', 'lac', 'lpa)') ? val((+C.current_ctc_inr / 100000).toString()) : val(C.current_ctc_inr));
     }
     if (comp && has('stipend')) return text(C.expected_stipend_inr);
+    const foreignSalary = /\b(usd|us dollar|dollar|international|foreign currency)\b/.test(q)
+      || opts.some(o => /\bUSD\b|\$/.test(o));
+    if (comp && foreignSalary) {
+      const target = val(C.international_expected_salary_usd_target || '24000');
+      if (opts.length) return pick(opts, /24\s*,?\s*000|24k|2,?000\s*(?:\/|per\s+)?\s*month|20k\s*(?:-|to)\s*30k|15k\s*(?:-|to)\s*30k|20,?000\s*(?:-|to)\s*30,?000|15,?000\s*(?:-|to)\s*30,?000/i) || decline();
+      if (has('month', 'monthly')) return '2000';
+      if (kind === 'number' || /\b(annual|year|yearly|per annum)\b/.test(q)) return target;
+      return val(C.international_salary_text);
+    }
     if (comp) return opts.length ? expOption(opts, C.expected_ctc_lpa) : (has('lpa', 'lakh', 'lac', 'lpa)') ? val(C.expected_ctc_lpa) : val(C.expected_ctc_inr));
     if (has('notice', 'how soon', 'when can you join', 'when can you start', 'earliest start', 'available to start', 'joining date', 'availability to join')) {
       if (opts.length) return pick(opts, /immediate|^0\b|15 days or less|less than 15|within 15|within a week/i);
@@ -202,12 +214,12 @@ var __JA = (function (C, SKILLS, TERMS) {
     if (has('headline')) return text(C.headline);
 
     // Yes/no facts
-    if (has('non-compete', 'non compete', 'noncompete', 'restrictive covenant') || term(q, 'nda')) return yn(opts, false);
-    if (has('relative', 'family member', 'related to anyone', 'related to someone', 'related to any', 'know anyone')) return yn(opts, false);
-    if (has('previously worked', 'worked here', 'worked for us', 'worked at this', 'worked at our', 'former employee', 'previously employed', 'ever been employed')) return yn(opts, false);
-    if (has('18 years', 'at least 18', 'over 18', 'of legal age')) return yn(opts, true);
-    if (has('newsletter', 'marketing', 'promotional')) return yn(opts, false);
-    if (has('consent', 'privacy', 'terms', 'acknowledge', 'i agree', 'agree to', 'certify', 'accurate', 'true and complete', 'background check', 'future opportunities', 'talent community')) return yn(opts, true);
+    if (has('non-compete', 'non compete', 'noncompete', 'restrictive covenant') || term(q, 'nda')) return undefined;
+    if (has('relative', 'family member', 'related to anyone', 'related to someone', 'related to any', 'know anyone')) return undefined;
+    if (has('previously worked', 'worked here', 'worked for us', 'worked at this', 'worked at our', 'former employee', 'previously employed', 'ever been employed')) return undefined;
+    if (has('18 years', 'at least 18', 'over 18', 'of legal age')) return undefined;
+    if (has('newsletter', 'marketing', 'promotional')) return undefined;
+    if (has('consent', 'privacy', 'terms', 'acknowledge', 'i agree', 'agree to', 'certify', 'accurate', 'true and complete', 'background check', 'future opportunities', 'talent community')) return undefined;
 
     // How heard
     if (has('hear about', 'how did you find', 'how did you learn', 'referral source', 'source of application')) {

@@ -1,68 +1,44 @@
 ---
 name: job-apply
-description: Find jobs matching my profile and apply via the browser. Use when asked to find or apply for jobs.
+description: Find jobs matching the private profile and apply through configured company career portals.
 ---
 
-# Autonomous Job Search and Application Skill
+# Job Search and Application Rules
 
-This skill autonomously searches for matching job openings via JobSpy and direct remote/startup job boards, evaluates and scores them against the candidate's profile, and automatically submits applications without interactive approval prompts.
+Use `config.json` and `profile.md` as the source of truth. They are private, gitignored files. Never copy candidate contact information, resume contents, application logs, or Chrome profile data into tracked files.
 
-## Core Rules & Principles
+## Role and profile fit
 
-1. **Target Milestone & Autonomous Execution**:
-   - Primary target: `automation.target_total` in `config.json` (logged in `applied.csv`).
-   - Run fully autonomously without prompting for human approval before selecting jobs, approving job lists, or submitting applications.
+- Match titles against `automation.target_roles` and `automation.target_role_aliases`.
+- Use the configured experience ceiling, skills, resume relevance rules, and per-role resume tracks. Apply only to entry-level roles that meet the candidate's education and transferable-skill eligibility; do not claim unverified skills or experience.
+- Full-time trainee and graduate engineer trainee jobs are eligible when configured. Exclude temporary, internship, or contract roles unless the profile explicitly enables them.
+- Count full-time experience and internship experience separately. Include internships in an experience total only when the application explicitly accepts internship experience.
 
-2. **Strict Profile & Resume Alignment**:
-   - **Years of Experience**: the minimum required experience must be at most `automation.max_min_years` (default 1).
-     - **Allowed**: Fresher, Entry Level, Associate, Intern, Junior, and ranges/pluses whose minimum is <= 1 (0-2, 1-3, 1+).
-     - **Disallowed**: Senior, Lead, Principal, Staff, Director, Manager, Architect, and any job whose minimum is 2+ years.
-   - **Location**: only jobs located in India (any city; willing to relocate) or remote roles open to India/APAC/worldwide (`automation.allowed_locations`).
-   - **Resume match**: score the JD's tech terms against `automation.skills`; skip below `automation.min_match_score`. Upload the resume for the role's track (`automation.resume_tracks`).
-   - **Stacks skipped**: `automation.skip_stacks` (e.g. .NET, Flutter, Spring Boot, SAP, embedded/VLSI).
-   - **IT & Tech Roles Only**:
-     - Software Engineer, Full-Stack Developer, Backend Developer, Frontend Developer, Android / Mobile Developer, AI / ML Engineer, Python Developer, Java Developer, React Developer, Node Developer, SDET / Automation Engineer, Cybersecurity Analyst.
-     - Reject non-tech, sales, HR, telemarketing, data entry, mechanical, or operations roles.
-   - **Paid Roles Only (Strictly No Unpaid Jobs)**:
-     - Must be paid: within ₹5 - 12 LPA (or competitive stipend for entry-level / intern roles).
-     - **Strictly reject** any listing mentioning "unpaid", "no stipend", "0 stipend", "zero stipend", "voluntary", "volunteer", or "unpaid internship".
-   - **Recency**:
-     - Apply only to recently posted jobs: **posted within 24 to 48 hours** (`hours_old <= 48` or `jobAge <= 2`).
+## Location, compensation, and posting age
 
-3. **Company Targeting (Skip Big Famous Giants)**:
-   - **Do NOT apply to big famous companies** where fresher chances via public job portal blasts are slim due to tens of thousands of automated applicants:
-     - FAANG / Big Tech: Google, Amazon, Apple, Microsoft, Meta, Netflix.
-     - Mega IT Consultancies & Mass Recruiters: TCS, Infosys, Wipro, Cognizant, Accenture, Capgemini, Deloitte, PwC, EY, KPMG, HCL, Tech Mahindra, LTIMindtree.
-     - Banking & Wall Street Giants: Goldman Sachs, JPMorgan Chase, Morgan Stanley, Barclays, Standard Chartered, HSBC, Citi, Wells Fargo.
-     - Mega Enterprise Tech: Intel, AMD, NVIDIA, Qualcomm, Cisco, Oracle, SAP, Salesforce, Adobe, IBM.
-     - Mega Scale-ups with extreme application dumps: Uber, Airbnb, Stripe, Coinbase, Robinhood, Roblox, Rubrik, Flipkart, Swiggy, Zomato.
-   - **Target**:
-     - Startups, mid-sized product companies, boutique software engineering firms, and funded scale-ups (e.g. from Wellfound, Ashby, Greenhouse, Lever, Foundit, Naukri, and Unstop) where early-career interview conversion rates are significantly higher.
+- Prefer locations in the order listed in `automation.location_priority`.
+- International remote roles are eligible only when the posting clearly allows working remotely from India. A generic “remote” label is not enough.
+- Use configured salary expectations and minimums. Do not reject international remote roles for not meeting an India salary floor.
+- Apply the configured posting-age tiers. Prioritize the newest postings, and include older listings only when they are still open and their full description meets the required fit threshold.
+- Reject unpaid work and any listing that requires a candidate-paid registration, recruitment, placement, or training fee.
+- Apply company-size exclusions only if `automation.exclude_big_companies` is enabled.
 
-4. **Job Discovery Sources**:
-   - **(A) Job Boards & Aggregators**:
-     - Query `jobspy` across `linkedin`, `indeed`, `naukri`, `glassdoor`, `google` with `hours_old: 48` and `location: "India"` or remote.
-   - **(B) Startup & Remote Boards**:
-     - Wellfound (`wellfound.com`), Foundit, Unstop, Remotive, WeWorkRemotely, Ashby, and Greenhouse boards.
-     - Keep jobs open to India, Worldwide, Anywhere, or APAC.
+## Application channels
 
-5. **Deduplication & Company Cooling Period**:
-   - Check `applied.csv` before processing any job posting.
-   - **URL Check**: Skip any job URL that already exists in `applied.csv`.
-   - **Company 7-Day Rule**: Check previous entries in `applied.csv`; never apply to the same company twice within 7 days.
+- When `automation.official_company_career_portals_only` is true, submit only through direct company career pages or their official ATS page. Do not submit via aggregator or social-platform applications.
+- Check `applied.csv` and configured manual logs for duplicate URLs and prior applications before applying.
+- Respect the user's application-volume preference: prioritize quality, aim for the configured target range when enough suitable jobs exist, and do not use quotas to justify unsuitable applications.
 
-6. **Application Workflow & Edge Handling**:
-   - **All Application Channels**: Try all application channels (Easy Apply, external career portals, ATS platforms).
-   - Fill all standard fields (name, email, phone, location, links, education, experience, compensation expectations) using `profile.md`.
-   - Attach `resume.pdf` from the workspace root.
-   - **Login / CAPTCHA / OTP**: Skip and log status `"needs_manual"` with note `"Login/CAPTCHA/OTP required"`.
-   - **Form Questions**: answer facts from `profile.md` / `config.json` truthfully (work authorization by country, sponsorship, years per skill, education, CTC, notice, demographics: decline). For questions with no fact, give the answer favorable to the candidate (Yes/willing for ordinary questions, No for negative ones such as convictions) and record each such answer in the `note` column. Never state a false fact about authorization, experience years, education or compensation.
-   - **Post-Submission Confirmation**:
-     - Save confirmation screenshot to `screenshots/<YYYY-MM-DD>-<company_sanitized>.png`.
-     - Append a record to `applied.csv` with status `"applied"`.
+## Form answers and privacy
 
-7. **Run Summary**:
-   - Conclude each execution with a clean markdown summary report categorizing all processed jobs:
-     - **Applied** (count and list with URLs and screenshot paths)
-     - **Needs Manual** (count and list with login/CAPTCHA blockers)
-     - **Needs Answer** (count and list with specific missing questions logged)
+- Answer using verified facts from the private profile. Never invent candidate details or claim unsupported qualifications.
+- Follow the configured demographic preferences. Use an available privacy option for optional sensitive questions; leave optional fields blank when there is no privacy option. If a mandatory sensitive question has no authorized answer, record it as `needs_answer` and skip submission.
+- Unknown required questions return `needs_answer` and block submission. Unknown optional questions stay blank. Do not guess legal work authorization, sponsorship, experience, education, compensation, or sensitive demographics.
+- Skip login, CAPTCHA, OTP, and other blockers that need the candidate. Record them as `needs_manual` with a concise reason.
+- Log only after confirmation evidence supports that the application was submitted. Record unresolved required answers as `needs_answer`.
+
+## Health checks
+
+- `health_checker.py` checks profile files, dependencies, Chrome connectivity, active runner processes, recent application blockers, and orchestrator status.
+- The configured 30-minute heartbeat may restart the orchestrator only when it is stopped and no runner is active. Do not kill active runner processes to force recovery.
+- If recovery requires new credentials, missing personal facts, CAPTCHA completion, or a manual account action, report the blocker and wait for the candidate.

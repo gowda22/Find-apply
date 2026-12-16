@@ -8,7 +8,7 @@ import csv
 import html
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
-from experience_filter import is_valid_fresher_job, is_big_famous_company, match_score
+from experience_filter import is_valid_fresher_job, is_big_famous_company, match_score, posting_priority_score
 import config
 
 
@@ -20,11 +20,16 @@ def _scored(item, title, desc):
     score, _, _ = match_score(title, desc)
     item['score'] = score if score is not None else ''
     item['track'] = config.resume_for(title)[0]
+    item['priority'] = posting_priority_score(
+        item.get('date') or item.get('posted_at') or item.get('published_at'),
+        score if score is not None else 50,
+        item.get('location') or item.get('loc') or ''
+    )
     return item
 
 
 def _save_queue(path, jobs):
-    jobs.sort(key=lambda j: j.get('score') or 0, reverse=True)  # best resume match first
+    jobs.sort(key=lambda j: (j.get('priority') or 0, j.get('score') or 0), reverse=True)
     config.write_json_atomic(path, jobs)
 
 APPLIED_CSV = config.APPLIED_CSV
@@ -200,7 +205,8 @@ def fetch_ashby_board(comp, applied):
                         'title': title,
                         'url': job_url,
                         'id': jid,
-                        'location': loc
+                        'location': loc,
+                        'date': pub
                     }, title, desc))
     except Exception:
         pass
@@ -269,7 +275,8 @@ def fetch_greenhouse_board(comp, applied):
                         'title': title,
                         'url': job_url,
                         'id': jid,
-                        'location': loc
+                        'location': loc,
+                        'date': pub
                     }, title, desc))
     except Exception:
         pass
@@ -336,7 +343,8 @@ def fetch_lever_board(comp, applied):
                     'hosted_url': job_url,
                     'apply_url': apply_url,
                     'id': jid,
-                    'location': loc
+                    'location': loc,
+                    'date': pub
                 }, title, desc))
     except Exception:
         pass
@@ -396,7 +404,8 @@ def fetch_workable_board(comp, applied):
                     'title': title,
                     'url': job_url,
                     'shortcode': sc,
-                    'location': loc
+                    'location': loc,
+                    'date': pub
                 }, title, ""))
     except Exception:
         pass

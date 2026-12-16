@@ -1,69 +1,68 @@
-# Autonomous Job Application Automation (macOS + Chrome)
+# Job Discovery and Application Automation
 
-Automated job discovery, strict early-career filtering (`0-2 YOE`, tech roles only, `<=48h` recency, paid only, early-stage startups & product companies), and multi-portal Chrome application runners.
+This project finds early-career jobs, checks them against a private candidate profile, and applies through configured job portals. Candidate facts, resumes, application logs, and browser profile data are kept outside Git.
 
-## Prerequisites
+## Requirements
 
-- **macOS** (uses `osascript` / AppleScript to drive tabs in Google Chrome)
-- **Google Chrome** with **View → Developer → Allow JavaScript from Apple Events** enabled
-- **Python 3.10+**
+- Python 3.10 or newer
+- Google Chrome
+- Windows or Linux: Chrome DevTools Protocol support uses a dedicated Chrome profile and a local-only debugging endpoint. It does not reuse the normal Chrome profile.
+- macOS: Chrome is controlled with AppleScript; enable “Allow JavaScript from Apple Events” in Chrome.
 
-## Setup for a New User
+## Private profile setup
 
-1. **Install Python dependencies**:
+1. Install dependencies:
+
    ```bash
    pip install -r requirements.txt
    ```
 
-2. **Create your personal config** (gitignored):
+2. Create private profile files:
+
    ```bash
    cp config.example.json config.json
    cp profile.example.md profile.md
    ```
-   Edit `config.json`:
-   - `candidate`: your facts (name, contact, education, CTC, notice, work authorization). Forms are answered from these.
-   - `automation.skills`: your skills (names from `TECH_TERMS` in `experience_filter.py`). Jobs are scored by how much of their JD's tech stack you have; below `min_match_score` they are skipped, and the queues are sorted best match first.
-   - `automation.resume_tracks`: one resume per role track (keywords matched against the job title); `general` is the fallback.
-   - `automation.max_min_years`, `allowed_locations`, `skip_stacks`, `daily_caps` / `default_daily_cap`, `extra_applied_logs` (TSV logs of jobs you applied to by hand, so they are never applied to again).
 
-3. **Add your resume PDF** (gitignored):
-   Place your resume at `resume.pdf` in the repository root (or update `resume_filename` in `config.json`).
+3. Edit `config.json` with verified candidate facts and job preferences. Configure `automation.target_roles`, `automation.skills`, `automation.allowed_locations`, `automation.max_min_years`, posting-age limits, compensation, and `automation.resume_tracks`.
 
-4. **Initialize Chrome window & sign into portals**:
-   ```bash
-   python3 chrome_tab_manager.py
-   ```
-   This opens a dedicated 10-tab Google Chrome window. Log into your accounts on LinkedIn (Tab 1), Wellfound (Tab 3), Unstop (Tab 5), Naukri (Tab 8), Foundit (Tab 9), and Internshala/Cutshort/Indeed as needed. Direct ATS portals (Ashby, Greenhouse, Lever, Workable) work without portal login.
+4. Add the general resume as `resume.pdf` and role-specific PDF resumes under `resumes/`. All of these files are gitignored.
 
-5. **Run the orchestrator** (or individual platform scripts):
-   ```bash
-   python3 orchestrator_to_3000.py
-   ```
-   Individual runners can also be invoked directly:
-   - `python3 harvest_ashby_and_greenhouse.py` (populates `/tmp/vetted_*_today.json` queues from `extra_startup_boards.json` + built-in boards)
-   - `python3 run_ashby_today.py`
-   - `python3 apply_vetted_greenhouse.py`
-   - `python3 lever_batch16_runner.py`
-   - `python3 run_workable_today.py`
-   - `python3 run_wellfound_today.py`
-   - `python3 unstop_perfect_harvester.py`
-   - `python3 run_internshala_today.py`
-   - `python3 run_foundit_today.py`
-   - `python3 run_naukri_today.py`
-   - `python3 linkedin_fast_batch15.py`
-   - `python3 run_cutshort_today.py`
-   - `python3 run_indeed_today.py`
-   - `python3 watchdog_1hr.py` (health check / auto-restart helper)
+## Browser setup
 
-   Check the filters, matching, form answers and OTP parsing (no browser needed): `python3 test_filters.py`
+Run:
 
-## Output & Personal Files (All Gitignored)
+```bash
+python chrome_tab_manager.py
+```
 
-- `applied.csv` / `applied_canonical.csv` — Application tracking log (`date,company,title,url,score,status,source,note`). `note` lists any form answers that were not facts from your config.
-- `config.json` & `profile.md` — Your private candidate profile
-- `resume.pdf` — Your resume
-- `orchestrator_watchdog.log` & `watchdog_history.json` — Runtime logs
+On Windows or Linux this opens an isolated automation Chrome profile with its DevTools endpoint bound to `127.0.0.1`. Sign in to any job portals you use inside that dedicated profile. On macOS the current Chrome profile is controlled by AppleScript.
 
-## Optional OTP Helper
+## Run the application workflow
 
-`otp_helper.py` checks email OTP codes via a configured `gmail` CLI (`automation.gmail_cli` in `config.json`). If not configured or signed in, it skips OTP polling cleanly without blocking.
+```bash
+python orchestrator_to_3000.py
+```
+
+Set `automation.official_company_career_portals_only` to `true` to submit through the direct ATS stages (Ashby, Greenhouse, Lever, and Workable) rather than aggregator portals. Discovery and applications are filtered by the configured roles, experience ceiling, location rules, compensation floor, posting age, and resume match. International remote listings must explicitly permit working from the candidate’s country.
+
+`automation.target_total: 0` means no overall application-count limit. Set `automation.daily_cap_enabled` to `true` to apply per-portal daily caps.
+
+## Health checks
+
+Run a readiness check and allow safe recovery (create/verify Chrome tabs and restart a stopped orchestrator when no runner is active):
+
+```bash
+python health_checker.py
+```
+
+Use `python health_checker.py --no-fix` to report blockers without opening Chrome or restarting the orchestrator. The legacy `watchdog_1hr.py` name still calls the same portable health checker.
+
+## Private files and logs
+
+- `config.json`, `profile.md`, `resume.pdf`, `resumes/*.pdf` — private candidate data
+- `applied.csv`, `applied_canonical.csv` — application history
+- `orchestrator_watchdog.log`, `watchdog_history.json` — runtime and health-check history
+- `.linkedin_pause_until` — temporary pause marker
+
+Do not commit these files or the dedicated Chrome profile.

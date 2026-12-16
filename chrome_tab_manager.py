@@ -2,8 +2,22 @@
 import subprocess
 import os
 import time
+import json
+import shutil
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
 
-WINDOW_ID_FILE = '/tmp/chrome_job_window_id.txt'
+IS_WINDOWS = os.name == 'nt'
+IS_MAC = sys.platform == 'darwin'
+USE_CDP = not IS_MAC
+CDP_PORT = int(os.environ.get('JOB_APPLY_CDP_PORT', '9222'))
+CDP_BASE = f'http://127.0.0.1:{CDP_PORT}'
+WINDOW_ID_FILE = (os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')),
+                                'FindApply', 'chrome_job_window_id.txt') if IS_WINDOWS else
+                  (str(Path.home() / '.findapply' / 'chrome_job_window_id.txt') if USE_CDP else
+                   '/tmp/chrome_job_window_id.txt'))
 
 INITIAL_URLS = [
     "https://www.linkedin.com/jobs/",       # Tab 1: LinkedIn
@@ -31,8 +45,135 @@ def _chrome_pid():
         return ""
 
 
+def _cdp_targets():
+    """Return page targets from the local, loopback-only Chrome DevTools endpoint."""
+    try:
+        with urllib.request.urlopen(f'{CDP_BASE}/json/list', timeout=2) as response:
+            targets = json.loads(response.read().decode('utf-8'))
+        return [t for t in targets if t.get('type') == 'page' and t.get('webSocketDebuggerUrl')]
+    except Exception:
+        return []
+
+
+def _find_chrome():
+    candidates = [
+        shutil.which('chrome'), shutil.which('chrome.exe'),
+        os.path.join(os.environ.get('PROGRAMFILES', ''), 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        os.path.join(os.environ.get('PROGRAMFILES(X86)', ''), 'Google', 'Chrome', 'Application', 'chrome.exe'),
+        os.path.join(os.environ.get('LOCALAPPDATA', ''), 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    ]
+    return next((p for p in candidates if p and os.path.isfile(p)), None)
+
+
+def _cdp_request(path, method='GET'):
+    req = urllib.request.Request(f'{CDP_BASE}{path}', method=method)
+    with urllib.request.urlopen(req, timeout=8) as response:
+        raw = response.read().decode('utf-8', errors='replace')
+    try:
+        return json.loads(raw)
+    except Exception:
+        return raw
+
+
+def _cdp_eval(target, expression, timeout=30):
+    try:
+        import websocket
+    except ImportError as exc:
+        raise RuntimeError('Missing websocket-client dependency; run pip install -r requirements.txt') from exc
+    ws = websocket.create_connection(target['webSocketDebuggerUrl'], timeout=timeout,
+                                     suppress_origin=True, http_proxy_host=None)
+    try:
+        ws.send(json.dumps({
+            'id': 1, 'method': 'Runtime.evaluate',
+            'params': {'expression': expression, 'awaitPromise': True, 'returnByValue': True,
+                       'userGesture': True}
+        }))
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            packet = json.loads(ws.recv())
+            if packet.get('id') == 1:
+                result = packet.get('result', {}).get('result', {})
+                if result.get('subtype') == 'error':
+                    raise RuntimeError(result.get('description', 'JavaScript execution failed'))
+                return result.get('value', '')
+        raise TimeoutError('Timed out waiting for Chrome DevTools response')
+    finally:
+        ws.close()
+
+
+def _ensure_cdp_browser():
+    """Start an isolated Chrome profile with DevTools bound to loopback on Windows/Linux."""
+    targets = _cdp_targets()
+    if targets:
+        try:
+            import psutil
+            profile_root = (Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'FindApply' / 'ChromeProfile'
+                            if IS_WINDOWS else Path.home() / '.findapply' / 'ChromeProfile')
+            expected_profile = str(profile_root).replace('/', '\\').lower() if IS_WINDOWS else str(profile_root)
+            for proc in psutil.process_iter(['cmdline']):
+                cmd = ' '.join(proc.info.get('cmdline') or [])
+                normalized = cmd.replace('/', '\\').lower() if IS_WINDOWS else cmd
+                if f'--remote-debugging-port={CDP_PORT}' in normalized and f'--user-data-dir={expected_profile}' in normalized:
+                    return True
+        except Exception:
+            pass
+        print(f'[ChromeManager] Port {CDP_PORT} is serving a different Chrome profile; refusing to control it. Set JOB_APPLY_CDP_PORT to a free port.')
+        return False
+    chrome = _find_chrome()
+    if not chrome:
+        print('[ChromeManager] Chrome executable was not found.')
+        return False
+    profile_root = (Path(os.environ.get('LOCALAPPDATA', str(Path.home()))) / 'FindApply' / 'ChromeProfile'
+                    if IS_WINDOWS else Path.home() / '.findapply' / 'ChromeProfile')
+    profile_root.mkdir(parents=True, exist_ok=True)
+    command = [chrome, f'--remote-debugging-address=127.0.0.1',
+               f'--remote-debugging-port={CDP_PORT}', f'--user-data-dir={profile_root}',
+               '--no-first-run', '--new-window', INITIAL_URLS[0]]
+    flags = getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0) if IS_WINDOWS else 0
+    try:
+        subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, creationflags=flags)
+    except Exception as exc:
+        print(f'[ChromeManager] Could not start Chrome: {exc}')
+        return False
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        if _cdp_targets():
+            return True
+        time.sleep(0.5)
+    print('[ChromeManager] Chrome did not expose its local DevTools endpoint.')
+    return False
+
+
+def _cdp_tabs():
+    if not _ensure_cdp_browser():
+        return []
+    targets = _cdp_targets()
+    if len(targets) > len(INITIAL_URLS):
+        # The dedicated profile is reserved for job automation; keep its first ten tabs stable.
+        targets = targets[:len(INITIAL_URLS)]
+    while len(targets) < len(INITIAL_URLS):
+        index = len(targets)
+        url = INITIAL_URLS[index]
+        try:
+            target = _cdp_request('/json/new?' + urllib.parse.quote(url, safe=':/?=&%'), method='PUT')
+            if isinstance(target, dict) and target.get('type') == 'page':
+                targets.append(target)
+            else:
+                break
+        except Exception as exc:
+            print(f'[ChromeManager] Could not create automation tab {index + 1}: {exc}')
+            break
+    return targets
+
+
 def check_window(wid):
     """'VALID', 'TOO_FEW_TABS', 'NOT_FOUND', or 'UNKNOWN' (osascript slow/failed: don't recreate)."""
+    if USE_CDP:
+        targets = _cdp_targets()
+        if not targets:
+            return 'NOT_FOUND'
+        return 'VALID' if len(targets) >= len(INITIAL_URLS) else 'TOO_FEW_TABS'
     if not wid:
         return "NOT_FOUND"
     ascript = f'''
@@ -70,6 +211,15 @@ def _top_up_tabs(wid):
 
 
 def create_job_window():
+    if USE_CDP:
+        targets = _cdp_tabs()
+        if len(targets) < len(INITIAL_URLS):
+            return None
+        os.makedirs(os.path.dirname(WINDOW_ID_FILE), exist_ok=True)
+        with open(WINDOW_ID_FILE, 'w', encoding='utf-8') as f:
+            f.write('CDP')
+        print(f'[ChromeManager] Connected to isolated Chrome automation profile ({len(targets)} tabs).')
+        return 'CDP'
     urls_str = "{" + ", ".join(_osa_str(u) for u in INITIAL_URLS) + "}"
     ascript = f'''
     tell application "Google Chrome"
@@ -101,6 +251,12 @@ _WID = None  # cached for this process: avoids an extra osascript round-trip on 
 
 def get_job_window_id():
     global _WID
+    if USE_CDP:
+        targets = _cdp_tabs()
+        if len(targets) >= len(INITIAL_URLS):
+            _WID = 'CDP'
+            return _WID
+        return None
     if _WID:
         return _WID
     wid, saved_pid = None, ""
@@ -128,6 +284,18 @@ def get_job_window_id():
 
 
 def run_tab_js(tab_idx, js_code, timeout=30):
+    if USE_CDP:
+        targets = _cdp_tabs()
+        if tab_idx < 1 or tab_idx > len(targets):
+            return ''
+        try:
+            value = _cdp_eval(targets[tab_idx - 1], js_code, timeout=timeout)
+            if isinstance(value, (dict, list)):
+                return json.dumps(value, ensure_ascii=False)
+            return str(value) if value is not None else ''
+        except Exception as exc:
+            print(f'[ChromeManager] Tab {tab_idx} CDP error: {exc}')
+            return ''
     wid = get_job_window_id()
     if not wid:
         return ""
@@ -166,6 +334,25 @@ def run_tab_js(tab_idx, js_code, timeout=30):
             pass
 
 def set_tab_url(tab_idx, url, timeout=15):
+    if USE_CDP:
+        targets = _cdp_tabs()
+        if tab_idx < 1 or tab_idx > len(targets):
+            return False
+        try:
+            import websocket
+            ws = websocket.create_connection(targets[tab_idx - 1]['webSocketDebuggerUrl'], timeout=timeout,
+                                             suppress_origin=True, http_proxy_host=None)
+            try:
+                ws.send(json.dumps({'id': 1, 'method': 'Page.navigate', 'params': {'url': url}}))
+                while True:
+                    packet = json.loads(ws.recv())
+                    if packet.get('id') == 1:
+                        return 'errorText' not in packet.get('result', {})
+            finally:
+                ws.close()
+        except Exception as exc:
+            print(f'[ChromeManager] Failed setting tab {tab_idx} URL: {exc}')
+            return False
     wid = get_job_window_id()
     if not wid:
         return False
@@ -184,6 +371,16 @@ def set_tab_url(tab_idx, url, timeout=15):
         return False
 
 def get_tab_info(tab_idx):
+    if USE_CDP:
+        targets = _cdp_tabs()
+        if tab_idx < 1 or tab_idx > len(targets):
+            return ('', '')
+        try:
+            value = _cdp_eval(targets[tab_idx - 1], 'JSON.stringify([document.title, location.href])')
+            title, url = json.loads(value or '[]')
+            return (str(title), str(url))
+        except Exception:
+            return ('', '')
     wid = get_job_window_id()
     if not wid:
         return ("", "")

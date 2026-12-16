@@ -7,7 +7,7 @@ import csv
 import base64
 import re
 from datetime import datetime, timedelta
-from experience_filter import is_valid_fresher_job, DOMAIN_BLACKLIST, STRICT_SENIOR_BLACKLIST
+from experience_filter import is_valid_fresher_job, DOMAIN_BLACKLIST, STRICT_SENIOR_BLACKLIST, _target_role_matches
 from otp_helper import solve_chrome_tab_otp
 import chrome_tab_manager
 import config
@@ -113,7 +113,7 @@ def apply_ashby_job(job):
         print(f"[SKIP-SENIOR] [{company}] {title}")
         record_failed_job(apply_url, jid)
         return False
-    if any(re.search(r'\b' + re.escape(d) + r'\b', t_low) for d in DOMAIN_BLACKLIST):
+    if not _target_role_matches(title) and any(re.search(r'\b' + re.escape(d) + r'\b', t_low) for d in DOMAIN_BLACKLIST):
         print(f"[SKIP-DOMAIN] [{company}] {title}")
         record_failed_job(apply_url, jid)
         return False
