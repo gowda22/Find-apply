@@ -38,8 +38,10 @@ def _find_matching_pids(fragment):
             pid = proc.info['pid']
             if pid == my_pid:
                 continue
-            cmd = " ".join(proc.info['cmdline'] or []).lower()
-            if frag in cmd:
+            args = proc.info['cmdline'] or []
+            # Require an actual script argument; shell/IDE prompts can contain
+            # the same filename without that job process being active.
+            if any(os.path.basename(arg.strip('"')).lower() == frag for arg in args):
                 pids.append(pid)
         except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
             continue
@@ -103,11 +105,19 @@ def run_health_check():
     if current_count >= TARGET_TOTAL:
         status_msg = f"TARGET REACHED: {current_count} >= {TARGET_TOTAL}"
     elif not is_running:
-        status_msg = "ORCHESTRATOR_STALLED_OR_DOWN: Restarting now"
-        new_pid = restart_orchestrator()
-        action = f"RESTARTED (PID: {new_pid})"
-        is_running = True
-        pids = [str(new_pid)]
+        restart_allowed = (
+            config.AUTOMATION.get("application_start_enabled", False)
+            and config.AUTOMATION.get("auto_restart_orchestrator", False)
+        )
+        if restart_allowed:
+            status_msg = "ORCHESTRATOR_STALLED_OR_DOWN: Restarting now"
+            new_pid = restart_orchestrator()
+            action = f"RESTARTED (PID: {new_pid})"
+            is_running = True
+            pids = [str(new_pid)]
+        else:
+            status_msg = "APPLICATION_PAUSED_BY_CONFIG: Restart skipped"
+            action = "NOT RESTARTED (application execution is disabled in config)"
     else:
         status_msg = "ORCHESTRATOR_ACTIVE"
 

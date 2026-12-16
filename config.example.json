@@ -63,6 +63,8 @@
   },
   "automation": {
     "target_total": 3000,
+    "application_start_enabled": false,
+    "auto_restart_orchestrator": false,
     "gmail_cli": [
       "gmail"
     ],

@@ -321,7 +321,13 @@ def main():
     orch_running, orch_pids = watchdog_1hr.check_orchestrator_running()
     stats = _applied_summary()
 
-    if args.auto_restart and not blockers and not orch_running and stats["applied_total"] < config.TARGET_TOTAL:
+    restart_allowed = (
+        config.AUTOMATION.get("application_start_enabled", False)
+        and config.AUTOMATION.get("auto_restart_orchestrator", False)
+    )
+    if args.auto_restart and not restart_allowed:
+        fixes_applied.append("Skipped orchestrator restart: application execution is disabled in config")
+    elif args.auto_restart and not blockers and not orch_running and stats["applied_total"] < config.TARGET_TOTAL:
         new_pid = watchdog_1hr.restart_orchestrator()
         fixes_applied.append(f"Restarted orchestrator (PID {new_pid})")
         orch_running = True

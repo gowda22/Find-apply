@@ -90,6 +90,8 @@ DEFAULT_CONFIG = {
     },
     "automation": {
         "target_total": 3000,
+        "application_start_enabled": False,
+        "auto_restart_orchestrator": False,
         "gmail_cli": ["gmail"],
         # Job location must mention one of these. "remote" alone is not enough (usually means US-remote).
         "allowed_locations": [
