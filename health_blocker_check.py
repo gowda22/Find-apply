@@ -139,6 +139,7 @@ def _check_chrome_and_portals(auto_fix=True):
     portal_checks = {
         "LinkedIn": """(() => {
             const u = location.href.toLowerCase();
+            if (!u.includes('linkedin.com')) return 'WRONG_TAB';
             const t = (document.body?.innerText || '').toLowerCase();
             if (u.includes('/login') || u.includes('/authwall') || u.includes('/checkpoint')) return 'LOGIN';
             if (document.querySelector('a[href*="/login"], button[data-tracking-control-name*="sign-in"]') && !document.querySelector('img.global-nav__me-photo, .global-nav__me')) return 'LOGIN';
@@ -147,12 +148,14 @@ def _check_chrome_and_portals(auto_fix=True):
         })()""",
         "Cutshort": """(() => {
             const u = location.href.toLowerCase();
+            if (!u.includes('cutshort.io')) return 'WRONG_TAB';
             if (u.includes('/login')) return 'LOGIN';
             const btn = Array.from(document.querySelectorAll('a,button')).find(el => /^(candidate login|login|sign in)$/i.test((el.innerText||'').trim()));
             return btn ? 'LOGIN' : 'OK';
         })()""",
         "Wellfound": """(() => {
             const u = location.href.toLowerCase();
+            if (!u.includes('wellfound.com')) return 'WRONG_TAB';
             const t = (document.body?.innerText || '').toLowerCase();
             if (u.includes('/login')) return 'LOGIN';
             if (t.includes('verify you are human') || t.includes('just a moment')) return 'CAPTCHA';
@@ -161,12 +164,14 @@ def _check_chrome_and_portals(auto_fix=True):
         })()""",
         "Unstop": """(() => {
             const u = location.href.toLowerCase();
+            if (!u.includes('unstop.com')) return 'WRONG_TAB';
             if (u.includes('/auth/login') || u.includes('/login')) return 'LOGIN';
             const btn = Array.from(document.querySelectorAll('header a, header button, header span, nav a, nav button, nav span')).find(el => /^(login|sign in)$/i.test((el.innerText||'').trim()));
             return btn ? 'LOGIN' : 'OK';
         })()""",
         "Indeed": """(() => {
             const u = location.href.toLowerCase();
+            if (!u.includes('indeed.com')) return 'WRONG_TAB';
             const t = (document.body?.innerText || '').toLowerCase();
             if (u.includes('secure.indeed.com/auth') || u.includes('/login')) return 'LOGIN';
             if (t.includes('verify you are human') || t.includes('additional verification required')) return 'CAPTCHA';
@@ -182,12 +187,14 @@ def _check_chrome_and_portals(auto_fix=True):
         })()""",
         "Foundit": """(() => {
             const u = location.href.toLowerCase();
+            if (!u.includes('foundit.in')) return 'WRONG_TAB';
             if (u.includes('/login')) return 'LOGIN';
             const btn = Array.from(document.querySelectorAll('a,button')).find(el => /^(login|sign in)$/i.test((el.innerText||'').trim()));
             return btn ? 'LOGIN' : 'OK';
         })()""",
         "Internshala": """(() => {
             const u = location.href.toLowerCase();
+            if (!u.includes('internshala.com')) return 'WRONG_TAB';
             if (u.includes('/login')) return 'LOGIN';
             const btn = Array.from(document.querySelectorAll('a,button')).find(el => /^(login|login with google|sign in)$/i.test((el.innerText||'').trim()));
             return btn ? 'LOGIN' : 'OK';
@@ -199,10 +206,21 @@ def _check_chrome_and_portals(auto_fix=True):
         if not url or url == "about:blank":
             if auto_fix:
                 ctm.set_tab_url(tab_idx, ctm.INITIAL_URLS[tab_idx - 1])
-            auth_needed.append((name, tab_idx, login_url, "TAB_BLANK"))
+                time.sleep(2.5)
+                status = ctm.run_tab_js(tab_idx, portal_checks[name], timeout=15) or "TAB_BLANK"
+            else:
+                status = "TAB_BLANK"
+            if status in ("LOGIN", "CAPTCHA", "TIMEOUT", "TAB_BLANK", "WRONG_TAB"):
+                auth_needed.append((name, tab_idx, login_url, status))
             continue
-        status = ctm.run_tab_js(tab_idx, portal_checks[name], timeout=12) or "TIMEOUT"
-        if status in ("LOGIN", "CAPTCHA", "TIMEOUT"):
+        status = ctm.run_tab_js(tab_idx, portal_checks[name], timeout=15) or "TIMEOUT"
+        if status == "TIMEOUT":
+            status = ctm.run_tab_js(tab_idx, portal_checks[name], timeout=18) or "TIMEOUT"
+        if status == "WRONG_TAB" and auto_fix:
+            ctm.set_tab_url(tab_idx, ctm.INITIAL_URLS[tab_idx - 1])
+            time.sleep(2.5)
+            status = ctm.run_tab_js(tab_idx, portal_checks[name], timeout=15) or "TIMEOUT"
+        if status in ("LOGIN", "CAPTCHA", "TIMEOUT", "WRONG_TAB"):
             auth_needed.append((name, tab_idx, login_url, status))
 
     return True, auth_needed, []

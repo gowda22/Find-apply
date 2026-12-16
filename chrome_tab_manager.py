@@ -170,6 +170,20 @@ def _launch_cdp_chrome():
     raise RuntimeError(f"Timed out waiting for Chrome CDP on port {CDP_PORT}")
 
 
+_TAB_DOMAINS = [
+    "linkedin.com",
+    "cutshort.io",
+    "wellfound.com",
+    "ashbyhq.com",
+    "unstop.com",
+    "greenhouse.io",
+    "indeed.com",
+    "naukri.com",
+    "foundit.in",
+    "internshala.com",
+]
+
+
 def _ensure_cdp_tabs():
     if not _cdp_is_alive():
         _launch_cdp_chrome()
@@ -183,16 +197,41 @@ def _ensure_cdp_tabs():
         valid = []
 
     if not valid:
-        # Match existing pages, ensure 10 tabs exist, and navigate any blank tabs to INITIAL_URLS
-        valid = [p["id"] for p in pages[:10]]
-        for idx, tid in enumerate(valid):
-            p = by_id[tid]
+        # Match existing pages to INITIAL_URLS by domain first so restored tabs don't scramble slots
+        slots = [None] * len(INITIAL_URLS)
+        used = set()
+        for idx, dom in enumerate(_TAB_DOMAINS):
+            for p in pages:
+                pid = p["id"]
+                if pid in used:
+                    continue
+                if dom in (p.get("url") or "").lower():
+                    slots[idx] = pid
+                    used.add(pid)
+                    break
+        unused_blanks = [p["id"] for p in pages if p["id"] not in used and (p.get("url") or "") in ("", "about:blank", "chrome://newtab/")]
+        unused_other = [p["id"] for p in pages if p["id"] not in used and p["id"] not in set(unused_blanks)]
+        unused_pool = unused_blanks + unused_other
+        for idx in range(len(INITIAL_URLS)):
+            if slots[idx] is not None:
+                continue
             target_url = INITIAL_URLS[idx]
-            if target_url != "about:blank" and (p.get("url") or "") in ("", "about:blank", "chrome://newtab/"):
-                try:
-                    _cdp_navigate_target(p, target_url, timeout=10)
-                except Exception:
-                    pass
+            if unused_pool:
+                pid = unused_pool.pop(0)
+                slots[idx] = pid
+                p = by_id[pid]
+                cur_u = (p.get("url") or "").lower()
+                if target_url != "about:blank" and _TAB_DOMAINS[idx] not in cur_u:
+                    try:
+                        _cdp_navigate_target(p, target_url, timeout=10)
+                    except Exception:
+                        pass
+            else:
+                nt = _cdp_new_tab(target_url)
+                if nt.get("id"):
+                    slots[idx] = nt["id"]
+                time.sleep(0.15)
+        valid = [tid for tid in slots if tid]
 
     while len(valid) < len(INITIAL_URLS):
         target_url = INITIAL_URLS[len(valid)]
@@ -202,7 +241,8 @@ def _ensure_cdp_tabs():
         time.sleep(0.15)
 
     valid = valid[:len(INITIAL_URLS)]
-    config.write_json_atomic(CDP_TABS_FILE, valid)
+    if valid != saved:
+        config.write_json_atomic(CDP_TABS_FILE, valid)
     return valid
 
 
