@@ -120,14 +120,17 @@ def _check_chrome_and_portals(auto_fix=True):
     if not wid:
         return False, [], ["Chrome CDP failed to start or connect"]
 
-    js_ok = ctm.run_tab_js(4, "1 + 1", timeout=10) == "2"
+    js_ok = ctm.run_tab_js(4, "1 + 1", timeout=15) == "2"
+    if not js_ok and auto_fix:
+        time.sleep(2.5)
+        js_ok = ctm.run_tab_js(4, "1 + 1", timeout=15) == "2"
     if not js_ok and auto_fix:
         # Reset tab mapping once and re-verify
         tabs_file = config.tmp_path("chrome_cdp_tabs.json")
         if os.path.exists(tabs_file):
             os.remove(tabs_file)
         wid = ctm.get_job_window_id()
-        js_ok = ctm.run_tab_js(4, "1 + 1", timeout=10) == "2"
+        js_ok = ctm.run_tab_js(4, "1 + 1", timeout=15) == "2"
 
     auth_needed = []
     if not js_ok:
@@ -198,8 +201,8 @@ def _check_chrome_and_portals(auto_fix=True):
                 ctm.set_tab_url(tab_idx, ctm.INITIAL_URLS[tab_idx - 1])
             auth_needed.append((name, tab_idx, login_url, "TAB_BLANK"))
             continue
-        status = ctm.run_tab_js(tab_idx, portal_checks[name], timeout=8) or "UNKNOWN"
-        if status in ("LOGIN", "CAPTCHA"):
+        status = ctm.run_tab_js(tab_idx, portal_checks[name], timeout=12) or "TIMEOUT"
+        if status in ("LOGIN", "CAPTCHA", "TIMEOUT"):
             auth_needed.append((name, tab_idx, login_url, status))
 
     return True, auth_needed, []
@@ -315,7 +318,7 @@ def main():
     print("=" * 68)
     print(f"FIND-APPLY BLOCKER & HEALTH CHECK | {now_str}")
     print("=" * 68)
-    print(f"Chrome CDP:      {'OK (port ' + str(os.environ.get('JOB_APPLY_CDP_PORT', 9222)) + ')' if chrome_ok else 'BLOCKED'}")
+    print(f"Chrome CDP:      {'OK (port ' + str(os.environ.get('JOB_APPLY_CDP_PORT', 9229)) + ')' if chrome_ok else 'BLOCKED'}")
     print(f"Orchestrator:    {'RUNNING (PID ' + ', '.join(orch_pids) + ')' if orch_running else 'STOPPED'}")
     print(f"Applied Stats:   total={stats['applied_total']}/{config.TARGET_TOTAL} | today={stats['applied_today']} | needs_manual={stats['needs_manual']} | needs_answer={stats['needs_answer']}")
     print(f"Fixes Applied:   {len(fixes_applied)}")

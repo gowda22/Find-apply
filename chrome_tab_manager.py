@@ -13,11 +13,24 @@ IS_WINDOWS = sys.platform.startswith("win")
 IS_MAC = sys.platform == "darwin"
 USE_CDP = IS_WINDOWS or os.environ.get("JOB_APPLY_CDP") == "1" or not IS_MAC
 
-CDP_PORT = int(os.environ.get("JOB_APPLY_CDP_PORT", "9222"))
-CDP_BASE = f"http://127.0.0.1:{CDP_PORT}"
+CDP_PORT = int(os.environ.get("JOB_APPLY_CDP_PORT", "9229"))
 CHROME_PROFILE_DIR = os.path.join(config.BASE_DIR, ".chrome_profile")
 CDP_TABS_FILE = config.tmp_path("chrome_cdp_tabs.json")
 WINDOW_ID_FILE = config.tmp_path("chrome_job_window_id.txt")
+
+
+def _active_cdp_base():
+    port = CDP_PORT
+    dap = os.path.join(CHROME_PROFILE_DIR, "DevToolsActivePort")
+    if os.path.isfile(dap):
+        try:
+            with open(dap, "r", encoding="utf-8") as f:
+                first = f.readline().strip()
+            if first.isdigit():
+                port = int(first)
+        except Exception:
+            pass
+    return f"http://127.0.0.1:{port}", port
 
 INITIAL_URLS = [
     "https://www.linkedin.com/jobs/",       # Tab 1: LinkedIn
@@ -61,14 +74,16 @@ def find_chrome_binary():
 
 def _cdp_get_pages(timeout=3):
     import requests
-    r = requests.get(f"{CDP_BASE}/json/list", timeout=timeout)
+    base, _ = _active_cdp_base()
+    r = requests.get(f"{base}/json/list", timeout=timeout)
     r.raise_for_status()
     return [t for t in r.json() if t.get("type") == "page" and t.get("webSocketDebuggerUrl")]
 
 
 def _cdp_new_tab(url="about:blank", timeout=5):
     import requests
-    endpoint = f"{CDP_BASE}/json/new?{url}"
+    base, _ = _active_cdp_base()
+    endpoint = f"{base}/json/new?{url}"
     nt = None
     try:
         r = requests.put(endpoint, timeout=timeout)
@@ -89,11 +104,13 @@ def _cdp_new_tab(url="about:blank", timeout=5):
 
 
 def _cdp_is_alive():
-    try:
-        _cdp_get_pages(timeout=2)
-        return True
-    except Exception:
-        return False
+    for _ in range(2):
+        try:
+            _cdp_get_pages(timeout=5)
+            return True
+        except Exception:
+            time.sleep(0.5)
+    return False
 
 
 def _launch_cdp_chrome():
@@ -101,14 +118,38 @@ def _launch_cdp_chrome():
     if not chrome_bin:
         raise RuntimeError("Google Chrome executable not found. Install Chrome or set JOB_APPLY_CHROME_BIN.")
     os.makedirs(CHROME_PROFILE_DIR, exist_ok=True)
+    # Only clean up if the profile has an orphaned/unresponsive Chrome process
+    try:
+        import psutil
+        norm_prof = os.path.normcase(os.path.abspath(CHROME_PROFILE_DIR))
+        for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
+            if 'chrome' in (proc.info['name'] or '').lower():
+                cmd_str = os.path.normcase(" ".join(proc.info['cmdline'] or []))
+                if norm_prof in cmd_str:
+                    proc.kill()
+        time.sleep(1.0)
+    except Exception:
+        pass
+    for stale in ("DevToolsActivePort", "lockfile", "SingletonLock"):
+        sp = os.path.join(CHROME_PROFILE_DIR, stale)
+        if os.path.exists(sp):
+            try:
+                os.remove(sp)
+            except Exception:
+                pass
+    # Launch with about:blank so CDP comes up instantaneously; _ensure_cdp_tabs navigates INITIAL_URLS.
     cmd = [
         chrome_bin,
         f"--remote-debugging-port={CDP_PORT}",
+        "--remote-debugging-address=127.0.0.1",
+        "--remote-allow-origins=*",
         f"--user-data-dir={CHROME_PROFILE_DIR}",
         "--no-first-run",
         "--no-default-browser-check",
+        "--disable-session-crashed-bubble",
+        "--hide-crash-restore-bubble",
         "--new-window",
-        *INITIAL_URLS,
+        "about:blank",
     ]
     kwargs = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     if IS_WINDOWS:
@@ -158,6 +199,7 @@ def _ensure_cdp_tabs():
         nt = _cdp_new_tab(target_url)
         if nt.get("id"):
             valid.append(nt["id"])
+        time.sleep(0.15)
 
     valid = valid[:len(INITIAL_URLS)]
     config.write_json_atomic(CDP_TABS_FILE, valid)
@@ -307,8 +349,9 @@ def _top_up_tabs(wid):
 def create_job_window():
     if USE_CDP:
         tabs = _ensure_cdp_tabs()
-        print(f"[ChromeManager] Connected to Chrome CDP on port {CDP_PORT} ({len(tabs)} tabs)")
-        return f"cdp:{CDP_PORT}"
+        _, active_port = _active_cdp_base()
+        print(f"[ChromeManager] Connected to Chrome CDP on port {active_port} ({len(tabs)} tabs)")
+        return f"cdp:{active_port}"
     urls_str = "{" + ", ".join(_osa_str(u) for u in INITIAL_URLS) + "}"
     ascript = f'''
     tell application "Google Chrome"
@@ -343,7 +386,8 @@ def get_job_window_id():
     if USE_CDP:
         try:
             tabs = _ensure_cdp_tabs()
-            _WID = f"cdp:{CDP_PORT}" if len(tabs) >= 10 else None
+            _, active_port = _active_cdp_base()
+            _WID = f"cdp:{active_port}" if len(tabs) >= 10 else None
             return _WID
         except Exception as e:
             print(f"[ChromeManager] CDP error: {e}")
