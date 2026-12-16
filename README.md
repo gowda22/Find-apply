@@ -36,7 +36,7 @@ Run:
 python chrome_tab_manager.py
 ```
 
-On Windows or Linux this opens an isolated automation Chrome profile with its DevTools endpoint bound to `127.0.0.1`. Sign in to any job portals you use inside that dedicated profile. On macOS the current Chrome profile is controlled by AppleScript.
+On Windows or Linux this opens an isolated automation Chrome profile with its DevTools endpoint bound to `127.0.0.1`. Direct ATS applications open employer-specific Ashby, Greenhouse, Lever, or Workable pages; sign in only when an employer's form requests it. On macOS the current Chrome profile is controlled by AppleScript.
 
 ## Run the application workflow
 

@@ -20,16 +20,16 @@ WINDOW_ID_FILE = (os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser
                    '/tmp/chrome_job_window_id.txt'))
 
 INITIAL_URLS = [
-    "https://www.linkedin.com/jobs/",       # Tab 1: LinkedIn
-    "about:blank",                           # Tab 2: Varoza / Spare
-    "https://wellfound.com/jobs",           # Tab 3: Wellfound
-    "about:blank",                           # Tab 4: Ashby
-    "https://unstop.com/jobs",              # Tab 5: Unstop
-    "about:blank",                           # Tab 6: Greenhouse
-    "about:blank",                           # Tab 7: Spare
-    "https://www.naukri.com/",               # Tab 8: Naukri
-    "https://www.foundit.in/",              # Tab 9: Foundit
-    "about:blank"                            # Tab 10: Spare
+    "about:blank",  # Direct ATS jobs are opened by the application workflow.
+    "about:blank",
+    "about:blank",
+    "about:blank",
+    "about:blank",
+    "about:blank",
+    "about:blank",
+    "about:blank",
+    "about:blank",
+    "about:blank",
 ]
 
 def _osa_str(s):
