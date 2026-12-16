@@ -14,7 +14,8 @@ This project finds early-career jobs, checks them against a private candidate pr
 1. Install dependencies:
 
    ```bash
-   pip install -r requirements.txt
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
 2. Create private profile files:
@@ -30,10 +31,10 @@ This project finds early-career jobs, checks them against a private candidate pr
 
 ## Browser setup
 
-Run:
+On Windows, run:
 
 ```bash
-python chrome_tab_manager.py
+.\.venv\Scripts\python.exe chrome_tab_manager.py
 ```
 
 On Windows or Linux this opens an isolated automation Chrome profile with its DevTools endpoint bound to `127.0.0.1`. Direct ATS applications open employer-specific Ashby, Greenhouse, Lever, or Workable pages; sign in only when an employer's form requests it. On macOS the current Chrome profile is controlled by AppleScript.
@@ -41,7 +42,7 @@ On Windows or Linux this opens an isolated automation Chrome profile with its De
 ## Run the application workflow
 
 ```bash
-python orchestrator_to_3000.py
+.\.venv\Scripts\python.exe orchestrator_to_3000.py
 ```
 
 Set `automation.official_company_career_portals_only` to `true` to submit through the direct ATS stages (Ashby, Greenhouse, Lever, and Workable) rather than aggregator portals. Discovery and applications are filtered by the configured roles, experience ceiling, location rules, compensation floor, posting age, and resume match. International remote listings must explicitly permit working from the candidate’s country.
@@ -54,10 +55,10 @@ Automatic application startup stays disabled until the user completes sign-in in
 Run a readiness check and allow safe recovery (create/verify Chrome tabs and restart a stopped orchestrator when no runner is active):
 
 ```bash
-python health_checker.py
+.\.venv\Scripts\python.exe health_checker.py
 ```
 
-Use `python health_checker.py --no-fix` to report blockers without opening Chrome or restarting the orchestrator. The legacy `watchdog_1hr.py` name still calls the same portable health checker.
+Use `.\.venv\Scripts\python.exe health_checker.py --no-fix` to report blockers without opening Chrome or restarting the orchestrator. The legacy `watchdog_1hr.py` name still calls the same portable health checker.
 
 ## Private files and logs
 
