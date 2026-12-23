@@ -1,0 +1,77 @@
+{
+  "full_name": "Demo Candidate",
+  "first_name": "Demo",
+  "last_name": "Candidate",
+  "email": "candidate@example.com",
+  "phone": "0000000000",
+  "city": "Bengaluru",
+  "state": "Karnataka",
+  "country": "India",
+  "linkedin": "",
+  "github": "",
+  "portfolio": "",
+  "graduation_year": 2026,
+  "full_time_experience_years": 0,
+  "education": [
+    "Fictional B.E. Computer Science \u2014 2026, CGPA 8.06"
+  ],
+  "skills": [
+    {
+      "name": "Python",
+      "level": "familiar"
+    },
+    {
+      "name": "Django",
+      "level": "familiar"
+    },
+    {
+      "name": "SQL",
+      "level": "familiar"
+    },
+    {
+      "name": "REST APIs",
+      "level": "familiar"
+    },
+    {
+      "name": "OOP",
+      "level": "familiar"
+    },
+    {
+      "name": "HTML",
+      "level": "familiar"
+    },
+    {
+      "name": "CSS",
+      "level": "familiar"
+    },
+    {
+      "name": "JavaScript",
+      "level": "familiar"
+    }
+  ],
+  "currently_learning": [],
+  "experience": [],
+  "projects": [
+    {
+      "name": "Demo Task Manager",
+      "technologies": [
+        "Python",
+        "Django",
+        "SQL"
+      ],
+      "bullets": [
+        "Educational CRUD application."
+      ]
+    }
+  ],
+  "certifications": [],
+  "answers": {
+    "current_company": "",
+    "current_title": "",
+    "notice_period": null,
+    "salary_expectation_inr": null,
+    "work_authorized_in_india": null,
+    "willing_to_relocate": null,
+    "privacy_consent": null
+  }
+}

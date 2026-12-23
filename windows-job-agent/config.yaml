@@ -1,0 +1,14 @@
+# Edit boards.csv to add employer job boards; config.yaml controls behavior.
+max_age_days: 3
+# Unknown/old employer timestamps are not treated as last-24-hour openings.
+min_match_score: 55
+# Default safe setting: auto-prepare, do not auto-submit.
+auto_submit: false
+# If enabled, forms are submitted only when all required fields can be answered,
+# resume upload succeeded and there are no declarations or verification blockers.
+supported_apply_hosts:
+  - jobs.lever.co
+  - job-boards.greenhouse.io
+  - boards.greenhouse.io
+  - jobs.ashbyhq.com
+requests_per_board_timeout_seconds: 16

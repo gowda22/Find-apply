@@ -1,0 +1,22 @@
+YOUR JOB AGENT - SIMPLE WINDOWS SETUP
+=====================================
+1. Extract ZIP to a folder on your Windows computer.
+2. Install Python 3.11+ and check Add Python to PATH.
+3. Double-click setup_windows.bat (first time only).
+4. Double-click run_dashboard.bat.
+5. Open http://localhost:8501 in Chrome.
+6. Click Scan all configured company boards.
+7. Click Tailor resumes for matching jobs.
+8. Review official job links, generate job-specific PDF, and use the command shown
+   on the screen to open a local browser and complete that job's application.
+
+To automate the search DAILY (with your PC powered on): open Windows Task
+Scheduler, schedule run_daily.bat at 10:00 AM every day.
+
+IMPORTANT:
+- This project has 10 starter company ATS boards, not all 700 startup companies.
+- Add more board URLs using boards.csv or CSV import in the dashboard.
+- The default automatically SCANS and CREATES RESUMES, but does NOT submit.
+- For autonomous submission, explicitly opt in in config.yaml and review site-
+  specific browser requirements. Login/CAPTCHA/privacy and unknown answers stop it.
+- Never publish your private/ folder, resumes or browser profile to GitHub.

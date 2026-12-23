@@ -67,3 +67,11 @@ Automated job discovery, strict early-career filtering (`0-2 YOE`, tech roles on
 ## Optional OTP Helper
 
 `otp_helper.py` checks email OTP codes via a configured `gmail` CLI (`automation.gmail_cli` in `config.json`). If not configured or signed in, it skips OTP polling cleanly without blocking.
+
+
+## Windows version and upgrade
+
+- [Windows job preparation agent](windows-job-agent/): source, fictional example profile and tests.
+- [Windows agent upgrade v2](windows-job-agent-upgrade-v2/): patch package.
+
+Both the base Windows code and local upgrade overlay passed 13 unit tests in the recovery session. The actual candidate profile, sessions, resumes, credentials and job-application records are excluded. No automatic application was executed during testing.

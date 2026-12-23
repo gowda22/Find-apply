@@ -1,0 +1,8 @@
+private/
+output/
+*.sqlite3
+.env
+browser_session/
+__pycache__/
+.pytest_cache/
+*.pyc
